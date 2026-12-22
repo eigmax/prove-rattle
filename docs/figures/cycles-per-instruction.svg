@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" font-family="sans-serif" font-size="13">
+<rect width="720" height="440" fill="white"/>
+<text x="360.0" y="18" text-anchor="middle" font-size="15" fill="#222">Ziren cycles per x86 instruction, by program</text>
+<text x="390.0" y="422" text-anchor="middle" fill="#222"></text>
+<text x="20" y="200.0" text-anchor="middle" fill="#222" transform="rotate(-90 20 200.0)">cycles per x86 instruction</text>
+<line x1="90" y1="370.0" x2="690" y2="370.0" stroke="#ddd"/>
+<text x="82" y="374.0" text-anchor="end" fill="#222">0</text>
+<line x1="90" y1="302.0" x2="690" y2="302.0" stroke="#ddd"/>
+<text x="82" y="306.0" text-anchor="end" fill="#222">41</text>
+<line x1="90" y1="234.0" x2="690" y2="234.0" stroke="#ddd"/>
+<text x="82" y="238.0" text-anchor="end" fill="#222">82</text>
+<line x1="90" y1="166.0" x2="690" y2="166.0" stroke="#ddd"/>
+<text x="82" y="170.0" text-anchor="end" fill="#222">122</text>
+<line x1="90" y1="98.0" x2="690" y2="98.0" stroke="#ddd"/>
+<text x="82" y="102.0" text-anchor="end" fill="#222">163</text>
+<line x1="90" y1="30.0" x2="690" y2="30.0" stroke="#ddd"/>
+<text x="82" y="34.0" text-anchor="end" fill="#222">204</text>
+<rect x="103.3" y="85.4" width="40.0" height="284.6" fill="#1f6fb2"/>
+<text x="123.3" y="81.4" text-anchor="middle" font-size="11" fill="#222">171</text>
+<text x="123.3" y="386" text-anchor="middle" font-size="11" fill="#222">fib</text>
+<text x="123.3" y="400" text-anchor="middle" font-size="11" fill="#222">n=0</text>
+<rect x="170.0" y="121.9" width="40.0" height="248.1" fill="#1f6fb2"/>
+<text x="190.0" y="117.9" text-anchor="middle" font-size="11" fill="#222">149</text>
+<text x="190.0" y="386" text-anchor="middle" font-size="11" fill="#222">fib</text>
+<text x="190.0" y="400" text-anchor="middle" font-size="11" fill="#222">n=100000</text>
+<rect x="236.7" y="75.0" width="40.0" height="295.0" fill="#1f6fb2"/>
+<text x="256.7" y="71.0" text-anchor="middle" font-size="11" fill="#222">177</text>
+<text x="256.7" y="386" text-anchor="middle" font-size="11" fill="#222">hello</text>
+<rect x="303.3" y="97.9" width="40.0" height="272.1" fill="#1f6fb2"/>
+<text x="323.3" y="93.9" text-anchor="middle" font-size="11" fill="#222">163</text>
+<text x="323.3" y="386" text-anchor="middle" font-size="11" fill="#222">zlib</text>
+<text x="323.3" y="400" text-anchor="middle" font-size="11" fill="#222">17 B</text>
+<rect x="370.0" y="106.7" width="40.0" height="263.3" fill="#1f6fb2"/>
+<text x="390.0" y="102.7" text-anchor="middle" font-size="11" fill="#222">158</text>
+<text x="390.0" y="386" text-anchor="middle" font-size="11" fill="#222">zlib</text>
+<text x="390.0" y="400" text-anchor="middle" font-size="11" fill="#222">2.8 KB</text>
+<rect x="436.7" y="106.7" width="40.0" height="263.3" fill="#1f6fb2"/>
+<text x="456.7" y="102.7" text-anchor="middle" font-size="11" fill="#222">158</text>
+<text x="456.7" y="386" text-anchor="middle" font-size="11" fill="#222">zlib</text>
+<text x="456.7" y="400" text-anchor="middle" font-size="11" fill="#222">11.7 KB</text>
+<rect x="503.3" y="110.3" width="40.0" height="259.7" fill="#1f6fb2"/>
+<text x="523.3" y="106.3" text-anchor="middle" font-size="11" fill="#222">156</text>
+<text x="523.3" y="386" text-anchor="middle" font-size="11" fill="#222">C</text>
+<text x="523.3" y="400" text-anchor="middle" font-size="11" fill="#222">crc -O2</text>
+<rect x="570.0" y="74.3" width="40.0" height="295.7" fill="#1f6fb2"/>
+<text x="590.0" y="70.3" text-anchor="middle" font-size="11" fill="#222">177</text>
+<text x="590.0" y="386" text-anchor="middle" font-size="11" fill="#222">C</text>
+<text x="590.0" y="400" text-anchor="middle" font-size="11" fill="#222">mix -O0</text>
+<rect x="636.7" y="116.1" width="40.0" height="253.9" fill="#1f6fb2"/>
+<text x="656.7" y="112.1" text-anchor="middle" font-size="11" fill="#222">152</text>
+<text x="656.7" y="386" text-anchor="middle" font-size="11" fill="#222">C</text>
+<text x="656.7" y="400" text-anchor="middle" font-size="11" fill="#222">mix -O2</text>
+<rect x="90" y="30" width="600" height="340" fill="none" stroke="#222"/>
+</svg>

@@ -1,0 +1,67 @@
+$ ZKM_PROVER=cpu prove-rattle --n 10 --prove core
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 917df3320d778ddbaa5c5c7742bc4046bf803c36ed2b050f30844ed206783469  (3 bytes)
+exit status         0
+standard output     "55\n"
+x86 instructions    95141
+zkVM cycles         16214023  (170.4 per x86 instruction)
+executor time       0.25 s
+checked             the output is fib(10) modulo 2^64
+proof kind          core
+proving time        170.0 s
+verified            yes, in 0.63 s, with the public values above
+saved               fib10-core.bin  (17231453 bytes)
+
+$ ZKM_PROVER=cpu prove-rattle --n 10 --prove compressed
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 917df3320d778ddbaa5c5c7742bc4046bf803c36ed2b050f30844ed206783469  (3 bytes)
+exit status         0
+standard output     "55\n"
+x86 instructions    95141
+zkVM cycles         16214023  (170.4 per x86 instruction)
+executor time       0.26 s
+checked             the output is fib(10) modulo 2^64
+proof kind          compressed
+proving time        461.6 s
+verified            yes, in 0.02 s, with the public values above
+saved               fib10-compressed.bin  (270590 bytes)
+
+$ ZKM_PROVER=cpu prove-rattle --n 1000 --prove core
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 83c02ac2d48c863dab2ccf6870455aadfc2cec073b8db269b517c879d76aa6d9  (5 bytes)
+exit status         0
+standard output     "817770325994397771\n"
+x86 instructions    148539
+zkVM cycles         24137143  (162.5 per x86 instruction)
+executor time       0.34 s
+checked             the output is fib(1000) modulo 2^64
+proof kind          core
+proving time        209.1 s
+verified            yes, in 0.73 s, with the public values above
+saved               fib1000-core.bin  (20301132 bytes)
+
+$ ZKM_PROVER=cpu prove-rattle --n 10000 --prove core
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 876e13f4e07bb39705302c01f445ffd2d2c3b180a207e4d959d6b671c67da09b  (6 bytes)
+exit status         0
+standard output     "15574651946073070043\n"
+x86 instructions    616934
+zkVM cycles         93604495  (151.7 per x86 instruction)
+executor time       0.49 s
+checked             the output is fib(10000) modulo 2^64
+proof kind          core
+proving time        559.9 s
+verified            yes, in 1.21 s, with the public values above
+saved               fib10000-core.bin  (44069174 bytes)
+
+$ ZKM_PROVER=cpu prove-rattle --n 10000 --prove compressed
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 876e13f4e07bb39705302c01f445ffd2d2c3b180a207e4d959d6b671c67da09b  (6 bytes)
+exit status         0
+standard output     "15574651946073070043\n"
+x86 instructions    616934
+zkVM cycles         93604495  (151.7 per x86 instruction)
+executor time       0.45 s
+checked             the output is fib(10000) modulo 2^64
+guest verifying key 0x00245e31c72c591217227ad4e2a58fa82983c15748bc61c541ee44e574699d77
+

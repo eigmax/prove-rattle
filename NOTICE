@@ -1,0 +1,6 @@
+prove-rattle
+Copyright 2026 the prove-rattle authors
+
+rattle/fib/fib is an x86-64 Linux executable produced by the Rattle compiler
+(https://github.com/anthropics/rattle, commit 3237c1496, Apache-2.0) from rattle/fib/src/main.rt.
+It contains code of the Rattle standard library and runtime, which are licensed under Apache-2.0.

@@ -1,0 +1,7 @@
+[workspace]
+members = ["emulator", "host"]
+exclude = ["guest"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3

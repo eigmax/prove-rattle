@@ -1,0 +1,10 @@
+program,built_by,input_bytes,x86_instructions,zkvm_cycles
+fib n=0,Rattle baseline,2,94320,16087023
+fib n=100000,Rattle baseline,7,5297047,787700680
+hello,Rattle baseline,0,152808,27011732
+zlib 17 B,Rattle baseline,17,816989,133238100
+zlib 2.8 KB,Rattle baseline,2812,6962933,1098662965
+zlib 11.7 KB,Rattle baseline,11711,22263136,3512453298
+C crc -O2,gcc,20000,479903,74680196
+C mix -O0,gcc,3000,206643,36613265
+C mix -O2,gcc,3000,138541,21080379

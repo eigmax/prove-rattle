@@ -1,0 +1,9 @@
+[package]
+name = "x86emu"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "A user-mode x86-64 Linux interpreter for executables of the Rattle baseline backend"
+
+[dependencies]
+libm = { version = "0.2", default-features = false }

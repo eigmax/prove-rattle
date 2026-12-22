@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" font-family="sans-serif" font-size="13">
+<rect width="720" height="440" fill="white"/>
+<text x="360.0" y="18" text-anchor="middle" font-size="15" fill="#222">Fibonacci in Rattle: Ziren cycles against x86 instructions</text>
+<text x="390.0" y="422" text-anchor="middle" fill="#222">x86-64 instructions executed (log scale)</text>
+<text x="20" y="200.0" text-anchor="middle" fill="#222" transform="rotate(-90 20 200.0)">Ziren cycles (log scale)</text>
+<line x1="90.0" y1="30" x2="90.0" y2="370" stroke="#ddd"/>
+<text x="90.0" y="388" text-anchor="middle" fill="#222">10k</text>
+<line x1="240.0" y1="30" x2="240.0" y2="370" stroke="#ddd"/>
+<text x="240.0" y="388" text-anchor="middle" fill="#222">100k</text>
+<line x1="390.0" y1="30" x2="390.0" y2="370" stroke="#ddd"/>
+<text x="390.0" y="388" text-anchor="middle" fill="#222">1M</text>
+<line x1="540.0" y1="30" x2="540.0" y2="370" stroke="#ddd"/>
+<text x="540.0" y="388" text-anchor="middle" fill="#222">10M</text>
+<line x1="690.0" y1="30" x2="690.0" y2="370" stroke="#ddd"/>
+<text x="690.0" y="388" text-anchor="middle" fill="#222">100M</text>
+<line x1="90" y1="370.0" x2="690" y2="370.0" stroke="#ddd"/>
+<text x="82" y="374.0" text-anchor="end" fill="#222">10M</text>
+<line x1="90" y1="256.7" x2="690" y2="256.7" stroke="#ddd"/>
+<text x="82" y="260.7" text-anchor="end" fill="#222">100M</text>
+<line x1="90" y1="143.3" x2="690" y2="143.3" stroke="#ddd"/>
+<text x="82" y="147.3" text-anchor="end" fill="#222">1G</text>
+<line x1="90" y1="30.0" x2="690" y2="30.0" stroke="#ddd"/>
+<text x="82" y="34.0" text-anchor="end" fill="#222">10G</text>
+<rect x="90" y="30" width="600" height="340" fill="none" stroke="#222"/>
+<polyline points="236.2,346.6 243.0,342.0 249.9,337.5 256.8,332.8 263.6,328.1 270.5,323.4 277.3,318.6 284.2,313.8 291.0,308.9 297.9,304.1 304.7,299.2 311.6,294.2 318.5,289.3 325.3,284.3 332.2,279.3 339.0,274.3 345.9,269.2 352.7,264.2 359.6,259.1 366.4,254.1 373.3,249.0 380.2,243.9 387.0,238.8 393.9,233.7 400.7,228.6 407.6,223.5 414.4,218.3 421.3,213.2 428.1,208.1 435.0,202.9 441.9,197.8 448.7,192.6 455.6,187.5 462.4,182.3 469.3,177.2 476.1,172.0 483.0,166.8 489.8,161.7 496.7,156.5 503.6,151.3 510.4,146.2 517.3,141.0 524.1,135.8 531.0,130.7 537.8,125.5 544.7,120.3 551.5,115.2 558.4,110.0 565.3,104.8 572.1,99.6 579.0,94.5 585.8,89.3 592.7,84.1 599.5,78.9 606.4,73.7 613.2,68.6 620.1,63.4 627.0,58.2 633.8,53.0 640.7,47.9 647.5,42.7" fill="none" stroke="#c0392b" stroke-width="1.5"/>
+<circle cx="236.2" cy="346.6" r="4" fill="#1f6fb2"/>
+<text x="243.2" y="360.6" fill="#222" font-size="11">n = 0, 10, 100</text>
+<circle cx="236.8" cy="346.2" r="4" fill="#1f6fb2"/>
+<circle cx="241.1" cy="343.4" r="4" fill="#1f6fb2"/>
+<circle cx="265.8" cy="326.6" r="4" fill="#1f6fb2"/>
+<text x="272.8" y="340.6" fill="#222" font-size="11">n = 1000</text>
+<circle cx="358.5" cy="259.9" r="4" fill="#1f6fb2"/>
+<text x="365.5" y="273.9" fill="#222" font-size="11">n = 10000</text>
+<circle cx="498.6" cy="155.1" r="4" fill="#1f6fb2"/>
+<text x="505.6" y="169.1" fill="#222" font-size="11">n = 100000</text>
+<circle cx="647.5" cy="42.7" r="4" fill="#1f6fb2"/>
+<text x="654.5" y="56.7" fill="#222" font-size="11">n = 1000000</text>
+<text x="102" y="50" fill="#222">fit: cycles = 2.11 M + 148.3 × instructions</text>
+</svg>

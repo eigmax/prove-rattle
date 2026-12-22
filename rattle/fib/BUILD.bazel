@@ -1,0 +1,7 @@
+load("//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "fib",
+    proved = False,
+    deps = ["//library/std"],
+)

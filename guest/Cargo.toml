@@ -1,0 +1,18 @@
+[package]
+name = "rattle-x86-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+zkm-zkvm = { git = "https://github.com/ProjectZKM/Ziren", rev = "2cfde11b5647eaa7120fdfa39a99ba5d5a80122f" }
+x86emu = { path = "../emulator" }
+sha2 = "0.10.8"
+
+[patch.crates-io]
+sha2-v0-10-8 = { git = "https://github.com/ziren-patches/RustCrypto-hashes", package = "sha2", branch = "patch-sha2-0.10.8" }
+
+[profile.release]
+opt-level = 3

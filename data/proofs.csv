@@ -1,0 +1,33 @@
+program,n,zkvm_cycles,prover,kind,run,prove_seconds,verify_seconds,proof_bytes,note
+fib,10,16214023,cpu,core,1,170.0,0.63,17231453,default options
+fib,10,16214023,cpu,compressed,1,461.6,0.02,270590,default options
+fib,10,16214023,cpu,compressed,2,489.9,0.08,270590,one shard at a time under a 64 GB cap
+fib,1000,24137143,cpu,core,1,209.1,0.73,20301132,default options
+fib,10000,93604495,cpu,core,1,559.9,1.21,44069174,default options
+hello,,27310900,cpu,core,1,459.9,,,one shard at a time under a 64 GB cap; earlier guest that committed a hash of the output
+fib,10,16214023,gpu,compressed,1,17.5,0.04,270590,first proof after the prover started
+fib,10,16214023,gpu,compressed,2,5.2,0.04,270590,
+fib,1000,24137143,gpu,compressed,1,2.6,0.04,270606,
+fib,10000,93604495,gpu,compressed,1,5.0,0.04,270608,
+fib,100000,787700680,gpu,compressed,1,31.1,0.04,270607,
+fib,10,16214023,gpu,core,1,15.7,0.59,8785573,first proof after the prover started
+fib,10,16214023,gpu,core,2,4.6,0.61,8785573,
+fib,1000,24137143,gpu,core,1,2.8,0.61,11577050,
+fib,10000,93604495,gpu,core,1,5.8,1.04,34005161,
+fib,100000,787700680,gpu,core,1,32.7,5.15,251531014,
+fib,0,16087023,gpu,compressed,1,2.5,0.04,270589,
+fib,100,17179494,gpu,compressed,1,2.2,0.04,270607,
+fib,10,16214023,gpu,compressed,3,2.1,0.04,270590,
+fib,1000,24137143,gpu,compressed,2,2.6,0.04,270606,
+fib,10000,93604495,gpu,compressed,2,5.4,0.04,270608,
+fib,100000,787700680,gpu,compressed,2,31.1,0.04,270607,
+fib,1000000,7728545026,gpu,compressed,1,293.2,0.04,270608,
+fib,10,16214023,gpu,compressed,4,18.1,0.04,270590,first proof after the prover started
+fib,10,16214023,gpu,compressed,5,4.8,0.04,270590,
+fib,1000,24137143,gpu,compressed,3,4.3,0.04,270606,
+fib,10000,93604495,gpu,compressed,3,5.5,0.04,270608,
+fib,100000,787700680,gpu,compressed,3,31.6,0.04,270607,
+fib,10,16214023,gpu,compressed,6,2.3,0.04,270590,
+fib,1000,24137143,gpu,compressed,4,2.6,0.04,270606,
+fib,10000,93604495,gpu,compressed,4,5.3,0.04,270608,
+fib,100000,787700680,gpu,compressed,4,31.6,0.04,270607,

@@ -1,0 +1,70 @@
+$ prove-rattle --n 0
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  (2 bytes)
+exit status         0
+standard output     "0\n"
+x86 instructions    94320
+zkVM cycles         16087023  (170.6 per x86 instruction)
+executor time       0.28 s
+checked             the output is fib(0) modulo 2^64
+
+$ prove-rattle --n 10
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 917df3320d778ddbaa5c5c7742bc4046bf803c36ed2b050f30844ed206783469  (3 bytes)
+exit status         0
+standard output     "55\n"
+x86 instructions    95141
+zkVM cycles         16214023  (170.4 per x86 instruction)
+executor time       0.29 s
+checked             the output is fib(10) modulo 2^64
+
+$ prove-rattle --n 100
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 eea8254c7500ba3de996aa8ad6af399183f04e17d4a8102fde539dbc93a90012  (4 bytes)
+exit status         0
+standard output     "3736710778780434371\n"
+x86 instructions    101626
+zkVM cycles         17179494  (169.0 per x86 instruction)
+executor time       0.39 s
+checked             the output is fib(100) modulo 2^64
+
+$ prove-rattle --n 1000
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 83c02ac2d48c863dab2ccf6870455aadfc2cec073b8db269b517c879d76aa6d9  (5 bytes)
+exit status         0
+standard output     "817770325994397771\n"
+x86 instructions    148539
+zkVM cycles         24137143  (162.5 per x86 instruction)
+executor time       0.46 s
+checked             the output is fib(1000) modulo 2^64
+
+$ prove-rattle --n 10000
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 876e13f4e07bb39705302c01f445ffd2d2c3b180a207e4d959d6b671c67da09b  (6 bytes)
+exit status         0
+standard output     "15574651946073070043\n"
+x86 instructions    616934
+zkVM cycles         93604495  (151.7 per x86 instruction)
+executor time       0.51 s
+checked             the output is fib(10000) modulo 2^64
+
+$ prove-rattle --n 100000
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 b80500a01f984c764f1a3b486622d0ef7cc5b13fa9bd57ec9015113eaf875597  (7 bytes)
+exit status         0
+standard output     "2754320626097736315\n"
+x86 instructions    5297047
+zkVM cycles         787700680  (148.7 per x86 instruction)
+executor time       2.21 s
+checked             the output is fib(100000) modulo 2^64
+
+$ prove-rattle --n 1000000
+x86-64 executable   sha256 81387c455e8eaa6237977bc6d3389e61cce1aede319eb4898e5a79d65c6b2745
+standard input      sha256 085c348f64a3b543e973a33749e90ba20847b99016a87e5228847597d61ce582  (8 bytes)
+exit status         0
+standard output     "14197223477820724411\n"
+x86 instructions    52097348
+zkVM cycles         7728545026  (148.3 per x86 instruction)
+executor time       22.34 s
+checked             the output is fib(1000000) modulo 2^64
+

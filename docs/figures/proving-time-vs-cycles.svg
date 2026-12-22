@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" font-family="sans-serif" font-size="13">
+<rect width="720" height="440" fill="white"/>
+<text x="360.0" y="18" text-anchor="middle" font-size="15" fill="#222">Compressed proof of the Rattle Fibonacci run: proving time against cycles</text>
+<text x="390.0" y="422" text-anchor="middle" fill="#222">Ziren cycles (log scale)</text>
+<text x="20" y="200.0" text-anchor="middle" fill="#222" transform="rotate(-90 20 200.0)">proving time, seconds (log scale)</text>
+<line x1="90.0" y1="30" x2="90.0" y2="370" stroke="#ddd"/>
+<text x="90.0" y="388" text-anchor="middle" fill="#222">10M</text>
+<line x1="290.0" y1="30" x2="290.0" y2="370" stroke="#ddd"/>
+<text x="290.0" y="388" text-anchor="middle" fill="#222">100M</text>
+<line x1="490.0" y1="30" x2="490.0" y2="370" stroke="#ddd"/>
+<text x="490.0" y="388" text-anchor="middle" fill="#222">1G</text>
+<line x1="690.0" y1="30" x2="690.0" y2="370" stroke="#ddd"/>
+<text x="690.0" y="388" text-anchor="middle" fill="#222">10G</text>
+<line x1="90" y1="370.0" x2="690" y2="370.0" stroke="#ddd"/>
+<text x="82" y="374.0" text-anchor="end" fill="#222">1</text>
+<line x1="90" y1="256.7" x2="690" y2="256.7" stroke="#ddd"/>
+<text x="82" y="260.7" text-anchor="end" fill="#222">10</text>
+<line x1="90" y1="143.3" x2="690" y2="143.3" stroke="#ddd"/>
+<text x="82" y="147.3" text-anchor="end" fill="#222">100</text>
+<line x1="90" y1="30.0" x2="690" y2="30.0" stroke="#ddd"/>
+<text x="82" y="34.0" text-anchor="end" fill="#222">1k</text>
+<rect x="90" y="30" width="600" height="340" fill="none" stroke="#222"/>
+<polyline points="131.3,331.4 140.2,330.0 149.2,328.4 158.1,326.7 167.1,324.9 176.0,323.0 184.9,321.0 193.9,318.8 202.8,316.5 211.7,314.1 220.7,311.5 229.6,308.8 238.6,306.0 247.5,303.1 256.4,300.0 265.4,296.8 274.3,293.5 283.3,290.1 292.2,286.5 301.1,282.9 310.1,279.1 319.0,275.3 327.9,271.3 336.9,267.3 345.8,263.2 354.8,259.0 363.7,254.8 372.6,250.4 381.6,246.0 390.5,241.6 399.5,237.1 408.4,232.5 417.3,227.9 426.3,223.3 435.2,218.6 444.2,213.9 453.1,209.2 462.0,204.4 471.0,199.6 479.9,194.8 488.8,189.9 497.8,185.0 506.7,180.2 515.7,175.3 524.6,170.3 533.5,165.4 542.5,160.5 551.4,155.5 560.4,150.5 569.3,145.6 578.2,140.6 587.2,135.6 596.1,130.6 605.0,125.6 614.0,120.6 622.9,115.5 631.9,110.5 640.8,105.5 649.7,100.5 658.7,95.4 667.6,90.4" fill="none" stroke="#1f6fb2" stroke-width="1.5"/>
+<circle cx="132.0" cy="68.0" r="4" fill="#c0392b"/>
+<text x="139.0" y="82.0" fill="#222" font-size="11">461.6 s</text>
+<circle cx="520" cy="350" r="4" fill="#c0392b"/>
+<text x="530" y="354" fill="#222">24 CPU cores</text>
+<circle cx="131.3" cy="324.9" r="4" fill="#1f6fb2"/>
+<text x="138.3" y="338.9" fill="#222" font-size="11">2.5 s</text>
+<circle cx="132.0" cy="333.5" r="4" fill="#1f6fb2"/>
+<circle cx="137.0" cy="331.2" r="4" fill="#1f6fb2"/>
+<circle cx="166.5" cy="323.0" r="4" fill="#1f6fb2"/>
+<circle cx="284.3" cy="290.8" r="4" fill="#1f6fb2"/>
+<text x="291.3" y="304.8" fill="#222" font-size="11">5 s</text>
+<circle cx="469.3" cy="200.8" r="4" fill="#1f6fb2"/>
+<text x="476.3" y="214.8" fill="#222" font-size="11">31.1 s</text>
+<circle cx="667.6" cy="90.4" r="4" fill="#1f6fb2"/>
+<text x="674.6" y="104.4" fill="#222" font-size="11">293.2 s</text>
+<circle cx="520" cy="332" r="4" fill="#1f6fb2"/>
+<text x="530" y="336" fill="#222">one GPU</text>
+<text x="102" y="50" fill="#222">one GPU: 1.6 s + 3.77 s per 100 M cycles</text>
+</svg>

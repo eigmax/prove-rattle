@@ -1,0 +1,8 @@
+Stage 0
+Stage 1
+Stage 2
+Stage 3
+Stage 4
+Stage 5
+Stages 4 and 5 are equal. The compiler is build/rattle, and no theorem covers it.
+f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0  build/rattle

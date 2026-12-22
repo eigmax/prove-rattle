@@ -213,6 +213,13 @@ struct Cpu<'a> {
     map_end: u64,
     mapped: u64,
     insns: u64,
+    /// The instructions that the loop may still start before it counts again, the size of that
+    /// allowance, and the instructions counted before it.
+    left: u32,
+    chunk: u32,
+    done: u64,
+    /// Why the loop has to end, when a form returned `STOP`.
+    err: Option<Exit>,
     syscalls: u64,
     unknown: Vec<u64>,
 }
@@ -1680,6 +1687,8 @@ const NONE: u8 = 0xFF;
 /// An instruction of a common form, decoded once.
 #[derive(Clone, Copy)]
 struct D {
+    /// What runs the form.
+    run: Run,
     kind: u8,
     k: u8,
     ww: u8,
@@ -1745,10 +1754,17 @@ fn sets_flags(d: &D) -> bool {
     }
 }
 
-/// Replaces a decoded form by a narrower one that does the same, given the form `next` of the
-/// instruction that follows it, at `after`. The image's executable bytes do not change, so what
-/// follows an instruction is fixed.
-fn refine(mut d: D, next: Option<D>, after: u32) -> D {
+/// Replaces a decoded form by a narrower one that does the same, given the `pc` after it and the
+/// forms of other instructions. The image's executable bytes do not change, so what follows an
+/// instruction is fixed.
+fn refine(mut d: D, after: u32, form_at: &dyn Fn(u32) -> Option<D>) -> D {
+    d = narrowed(d, after, form_at);
+    d.run = runner(&d);
+    d
+}
+
+fn narrowed(mut d: D, after: u32, form_at: &dyn Fn(u32) -> Option<D>) -> D {
+    let next = form_at(after);
     let wide = d.ww == 4 || d.ww == 8;
     if d.kind == K_ALU_R_RM && d.isreg {
         (d.reg, d.rm) = (d.rm, d.reg);
@@ -1769,6 +1785,7 @@ fn refine(mut d: D, next: Option<D>, after: u32) -> D {
                     d.k = 4;
                 }
                 d.kind = if d.kind == K_ALU_IMM { K_RI_JCC } else { K_RR_JCC };
+                d.nf = matches!((form_at(d.jump), form_at(d.after)), (Some(a), Some(b)) if sets_flags(&a) && sets_flags(&b));
                 return d;
             }
             _ => {}
@@ -1789,6 +1806,355 @@ fn refine(mut d: D, next: Option<D>, after: u32) -> D {
         d.kind = K_LEA64;
     }
     d
+}
+
+/// Runs the decoded form of the instruction at `pc`, and returns the next `pc`, or `STOP`.
+type Run = for<'a, 'b, 'c> fn(&'a mut Cpu<'b>, &'c D, u32) -> u32;
+
+/// No instruction is at this `pc`. A form returns it after it has set `Cpu::err`.
+const STOP: u32 = u32::MAX;
+
+fn run_form(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    match cpu.exec(d, pc) {
+        Ok(next) => next,
+        Err(e) => cpu.fail(pc, e),
+    }
+}
+
+/// The general decoder.
+fn run_step(cpu: &mut Cpu, _: &D, pc: u32) -> u32 {
+    cpu.leave(pc);
+    cpu.insns = cpu.done + (cpu.chunk - cpu.left) as u64;
+    match cpu.step() {
+        Ok(()) => cpu.target(cpu.rip),
+        Err(e) => {
+            cpu.err = Some(e);
+            STOP
+        }
+    }
+}
+
+fn run_rr64<const K: u8, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let (a, b) = (cpu.reg(d.rm), cpu.reg(d.reg));
+    let r = if NF { plain(K, a, b) } else { cpu.alu_form(K, a, b, 8) };
+    if K != 7 {
+        cpu.set_reg(d.rm, r);
+    }
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_ri64<const K: u8, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let (a, b) = (cpu.reg(d.rm), d.imm);
+    let r = if NF { plain(K, a, b) } else { cpu.alu_form(K, a, b, 8) };
+    if K != 7 {
+        cpu.set_reg(d.rm, r);
+    }
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_rr32<const K: u8, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let (a, b) = (cpu.reg(d.rm) as u32 as u64, cpu.reg(d.reg) as u32 as u64);
+    let r = if NF { plain(K, a, b) } else { cpu.alu_form(K, a, b, 4) };
+    if K != 7 {
+        cpu.set_reg(d.rm, r as u32 as u64);
+    }
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_ri32<const K: u8, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let (a, b) = (cpu.reg(d.rm) as u32 as u64, d.imm);
+    let r = if NF { plain(K, a, b) } else { cpu.alu_form(K, a, b, 4) };
+    if K != 7 {
+        cpu.set_reg(d.rm, r as u32 as u64);
+    }
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_mov_rr64(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    cpu.set_reg(d.rm, cpu.reg(d.reg));
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_mov_rr32(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    cpu.set_reg(d.rm, cpu.reg(d.reg) as u32 as u64);
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_mov_r_imm(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    cpu.set_reg(d.rm, d.imm);
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_lea64(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let a = cpu.ea(d);
+    cpu.set_reg(d.reg, a);
+    pc.wrapping_add(d.len as u32)
+}
+
+fn run_load<const W: usize>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let a = cpu.ea(d);
+    match cpu.mem.read(a, W) {
+        Ok(v) => {
+            cpu.set_reg(d.reg, v);
+            pc.wrapping_add(d.len as u32)
+        }
+        Err(e) => cpu.fail(pc, e),
+    }
+}
+
+fn run_store<const W: usize>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let a = cpu.ea(d);
+    match cpu.mem.write(a, W, cpu.reg(d.reg)) {
+        Ok(()) => pc.wrapping_add(d.len as u32),
+        Err(e) => cpu.fail(pc, e),
+    }
+}
+
+fn run_jmp(_: &mut Cpu, d: &D, pc: u32) -> u32 {
+    pc.wrapping_add(d.len as u32).wrapping_add(d.imm as u32)
+}
+
+fn run_jcc<const C: u8>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let next = pc.wrapping_add(d.len as u32);
+    if cpu.cond(C) {
+        next.wrapping_add(d.imm as u32)
+    } else {
+        next
+    }
+}
+
+/// `cmp` on registers of 8 bytes, or on one and an immediate, with the jump on `C` after it.
+fn run_cmp_jcc64<const C: u8, const IMM: bool, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let a = cpu.reg(d.rm);
+    let b = if IMM { d.imm } else { cpu.reg(d.reg) };
+    if !NF {
+        cpu.alu_later(7, a, b, 8);
+    }
+    if cpu.left == 0 {
+        if NF {
+            cpu.alu_later(7, a, b, 8);
+        }
+        return pc.wrapping_add(d.len as u32);
+    }
+    cpu.left -= 1;
+    let holds = match C >> 1 {
+        1 => a < b,
+        2 => a == b,
+        3 => a <= b,
+        6 => (a as i64) < (b as i64),
+        7 => (a as i64) <= (b as i64),
+        _ => {
+            cpu.alu_later(7, a, b, 8);
+            cpu.cond(C & 14)
+        }
+    };
+    if holds ^ (C & 1 == 1) {
+        d.jump
+    } else {
+        d.after
+    }
+}
+
+impl<'a> Cpu<'a> {
+    /// Register `i`. A decoded form's register numbers are below 16.
+    #[inline(always)]
+    fn reg(&self, i: u8) -> u64 {
+        self.r[(i & 15) as usize]
+    }
+
+    #[inline(always)]
+    fn set_reg(&mut self, i: u8, v: u64) {
+        self.r[(i & 15) as usize] = v;
+    }
+
+    /// Ends the loop with `e` at the instruction at `pc`.
+    #[inline(never)]
+    fn fail(&mut self, pc: u32, e: Exit) -> u32 {
+        self.rip = self.lo.wrapping_add(pc as u64);
+        self.err = Some(e);
+        STOP
+    }
+}
+
+/// What runs the form `d`.
+fn runner(d: &D) -> Run {
+    match d.kind {
+        K_ALU_RR64 => match (d.k & 7, d.nf) {
+        (0, false) => run_rr64::<0, false>,
+        (0, true) => run_rr64::<0, true>,
+        (1, false) => run_rr64::<1, false>,
+        (1, true) => run_rr64::<1, true>,
+        (2, false) => run_rr64::<2, false>,
+        (2, true) => run_rr64::<2, true>,
+        (3, false) => run_rr64::<3, false>,
+        (3, true) => run_rr64::<3, true>,
+        (4, false) => run_rr64::<4, false>,
+        (4, true) => run_rr64::<4, true>,
+        (5, false) => run_rr64::<5, false>,
+        (5, true) => run_rr64::<5, true>,
+        (6, false) => run_rr64::<6, false>,
+        (6, true) => run_rr64::<6, true>,
+        (7, false) => run_rr64::<7, false>,
+        (7, true) => run_rr64::<7, true>,
+            _ => run_form,
+        },
+        K_ALU_RI64 => match (d.k & 7, d.nf) {
+        (0, false) => run_ri64::<0, false>,
+        (0, true) => run_ri64::<0, true>,
+        (1, false) => run_ri64::<1, false>,
+        (1, true) => run_ri64::<1, true>,
+        (2, false) => run_ri64::<2, false>,
+        (2, true) => run_ri64::<2, true>,
+        (3, false) => run_ri64::<3, false>,
+        (3, true) => run_ri64::<3, true>,
+        (4, false) => run_ri64::<4, false>,
+        (4, true) => run_ri64::<4, true>,
+        (5, false) => run_ri64::<5, false>,
+        (5, true) => run_ri64::<5, true>,
+        (6, false) => run_ri64::<6, false>,
+        (6, true) => run_ri64::<6, true>,
+        (7, false) => run_ri64::<7, false>,
+        (7, true) => run_ri64::<7, true>,
+            _ => run_form,
+        },
+        K_ALU_RR32 => match (d.k & 7, d.nf) {
+        (0, false) => run_rr32::<0, false>,
+        (0, true) => run_rr32::<0, true>,
+        (1, false) => run_rr32::<1, false>,
+        (1, true) => run_rr32::<1, true>,
+        (2, false) => run_rr32::<2, false>,
+        (2, true) => run_rr32::<2, true>,
+        (3, false) => run_rr32::<3, false>,
+        (3, true) => run_rr32::<3, true>,
+        (4, false) => run_rr32::<4, false>,
+        (4, true) => run_rr32::<4, true>,
+        (5, false) => run_rr32::<5, false>,
+        (5, true) => run_rr32::<5, true>,
+        (6, false) => run_rr32::<6, false>,
+        (6, true) => run_rr32::<6, true>,
+        (7, false) => run_rr32::<7, false>,
+        (7, true) => run_rr32::<7, true>,
+            _ => run_form,
+        },
+        K_ALU_RI32 => match (d.k & 7, d.nf) {
+        (0, false) => run_ri32::<0, false>,
+        (0, true) => run_ri32::<0, true>,
+        (1, false) => run_ri32::<1, false>,
+        (1, true) => run_ri32::<1, true>,
+        (2, false) => run_ri32::<2, false>,
+        (2, true) => run_ri32::<2, true>,
+        (3, false) => run_ri32::<3, false>,
+        (3, true) => run_ri32::<3, true>,
+        (4, false) => run_ri32::<4, false>,
+        (4, true) => run_ri32::<4, true>,
+        (5, false) => run_ri32::<5, false>,
+        (5, true) => run_ri32::<5, true>,
+        (6, false) => run_ri32::<6, false>,
+        (6, true) => run_ri32::<6, true>,
+        (7, false) => run_ri32::<7, false>,
+        (7, true) => run_ri32::<7, true>,
+            _ => run_form,
+        },
+        K_MOV_RR64 => run_mov_rr64,
+        K_MOV_RR32 => run_mov_rr32,
+        K_MOV_R_IMM => run_mov_r_imm,
+        K_LEA64 => run_lea64,
+        K_MOV_R_RM if !d.isreg && d.ww == 8 => run_load::<8>,
+        K_MOV_R_RM if !d.isreg && d.ww == 4 => run_load::<4>,
+        K_MOV_RM_R if !d.isreg && d.ww == 8 => run_store::<8>,
+        K_MOV_RM_R if !d.isreg && d.ww == 4 => run_store::<4>,
+        K_JMP => run_jmp,
+        K_JCC => match d.k & 15 {
+        0 => run_jcc::<0>,
+        1 => run_jcc::<1>,
+        2 => run_jcc::<2>,
+        3 => run_jcc::<3>,
+        4 => run_jcc::<4>,
+        5 => run_jcc::<5>,
+        6 => run_jcc::<6>,
+        7 => run_jcc::<7>,
+        8 => run_jcc::<8>,
+        9 => run_jcc::<9>,
+        10 => run_jcc::<10>,
+        11 => run_jcc::<11>,
+        12 => run_jcc::<12>,
+        13 => run_jcc::<13>,
+        14 => run_jcc::<14>,
+        15 => run_jcc::<15>,
+            _ => run_form,
+        },
+        K_RR_JCC if d.ww == 8 && d.k == 7 => match (d.cc & 15, d.nf) {
+        (0, false) => run_cmp_jcc64::<0, false, false>,
+        (0, true) => run_cmp_jcc64::<0, false, true>,
+        (1, false) => run_cmp_jcc64::<1, false, false>,
+        (1, true) => run_cmp_jcc64::<1, false, true>,
+        (2, false) => run_cmp_jcc64::<2, false, false>,
+        (2, true) => run_cmp_jcc64::<2, false, true>,
+        (3, false) => run_cmp_jcc64::<3, false, false>,
+        (3, true) => run_cmp_jcc64::<3, false, true>,
+        (4, false) => run_cmp_jcc64::<4, false, false>,
+        (4, true) => run_cmp_jcc64::<4, false, true>,
+        (5, false) => run_cmp_jcc64::<5, false, false>,
+        (5, true) => run_cmp_jcc64::<5, false, true>,
+        (6, false) => run_cmp_jcc64::<6, false, false>,
+        (6, true) => run_cmp_jcc64::<6, false, true>,
+        (7, false) => run_cmp_jcc64::<7, false, false>,
+        (7, true) => run_cmp_jcc64::<7, false, true>,
+        (8, false) => run_cmp_jcc64::<8, false, false>,
+        (8, true) => run_cmp_jcc64::<8, false, true>,
+        (9, false) => run_cmp_jcc64::<9, false, false>,
+        (9, true) => run_cmp_jcc64::<9, false, true>,
+        (10, false) => run_cmp_jcc64::<10, false, false>,
+        (10, true) => run_cmp_jcc64::<10, false, true>,
+        (11, false) => run_cmp_jcc64::<11, false, false>,
+        (11, true) => run_cmp_jcc64::<11, false, true>,
+        (12, false) => run_cmp_jcc64::<12, false, false>,
+        (12, true) => run_cmp_jcc64::<12, false, true>,
+        (13, false) => run_cmp_jcc64::<13, false, false>,
+        (13, true) => run_cmp_jcc64::<13, false, true>,
+        (14, false) => run_cmp_jcc64::<14, false, false>,
+        (14, true) => run_cmp_jcc64::<14, false, true>,
+        (15, false) => run_cmp_jcc64::<15, false, false>,
+        (15, true) => run_cmp_jcc64::<15, false, true>,
+            _ => run_form,
+        },
+        K_RI_JCC if d.ww == 8 => match (d.cc & 15, d.nf) {
+        (0, false) => run_cmp_jcc64::<0, true, false>,
+        (0, true) => run_cmp_jcc64::<0, true, true>,
+        (1, false) => run_cmp_jcc64::<1, true, false>,
+        (1, true) => run_cmp_jcc64::<1, true, true>,
+        (2, false) => run_cmp_jcc64::<2, true, false>,
+        (2, true) => run_cmp_jcc64::<2, true, true>,
+        (3, false) => run_cmp_jcc64::<3, true, false>,
+        (3, true) => run_cmp_jcc64::<3, true, true>,
+        (4, false) => run_cmp_jcc64::<4, true, false>,
+        (4, true) => run_cmp_jcc64::<4, true, true>,
+        (5, false) => run_cmp_jcc64::<5, true, false>,
+        (5, true) => run_cmp_jcc64::<5, true, true>,
+        (6, false) => run_cmp_jcc64::<6, true, false>,
+        (6, true) => run_cmp_jcc64::<6, true, true>,
+        (7, false) => run_cmp_jcc64::<7, true, false>,
+        (7, true) => run_cmp_jcc64::<7, true, true>,
+        (8, false) => run_cmp_jcc64::<8, true, false>,
+        (8, true) => run_cmp_jcc64::<8, true, true>,
+        (9, false) => run_cmp_jcc64::<9, true, false>,
+        (9, true) => run_cmp_jcc64::<9, true, true>,
+        (10, false) => run_cmp_jcc64::<10, true, false>,
+        (10, true) => run_cmp_jcc64::<10, true, true>,
+        (11, false) => run_cmp_jcc64::<11, true, false>,
+        (11, true) => run_cmp_jcc64::<11, true, true>,
+        (12, false) => run_cmp_jcc64::<12, true, false>,
+        (12, true) => run_cmp_jcc64::<12, true, true>,
+        (13, false) => run_cmp_jcc64::<13, true, false>,
+        (13, true) => run_cmp_jcc64::<13, true, true>,
+        (14, false) => run_cmp_jcc64::<14, true, false>,
+        (14, true) => run_cmp_jcc64::<14, true, true>,
+        (15, false) => run_cmp_jcc64::<15, true, false>,
+        (15, true) => run_cmp_jcc64::<15, true, true>,
+            _ => run_form,
+        },
+        _ => run_form,
+    }
 }
 
 /// An addition, subtraction or bitwise operation without its flags.
@@ -1874,7 +2240,7 @@ unsafe fn predecode(p: *const u8, rip: u64) -> Option<D> {
         4
     };
     let rexb = (rex & 1) << 3;
-    let mut d = D { kind: 0, k: 0, ww: w, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 };
+    let mut d = D { run: run_form, kind: 0, k: 0, ww: w, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 };
     let mut riprel = false;
     macro_rules! modrm {
         () => {{
@@ -2151,8 +2517,7 @@ impl<'a> Cpu<'a> {
     /// Runs the decoded form `d` of the instruction at `lo + pc`, and returns the next `pc`. A form
     /// that is two instructions takes one from `left` for the second, and runs only the first if
     /// none is left.
-    #[inline(always)]
-    fn exec(&mut self, d: &D, pc: u32, left: &mut u32) -> R<u32> {
+    fn exec(&mut self, d: &D, pc: u32) -> R<u32> {
         let w = d.ww as usize;
         let reg = d.reg as usize;
         let next = pc.wrapping_add(d.len as u32);
@@ -2180,10 +2545,10 @@ impl<'a> Cpu<'a> {
                 let a = self.getr(d.rm as usize, w);
                 let b = if d.kind == K_RR_JCC { self.getr(reg, w) } else { d.imm };
                 self.alu_later(d.k, a, b, w);
-                if *left == 0 {
+                if self.left == 0 {
                     return Ok(next);
                 }
-                *left -= 1;
+                self.left -= 1;
                 return Ok(if self.cond(d.cc) { d.jump } else { d.after });
             }
             K_ALU_RM_R => {
@@ -2405,6 +2770,10 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
         map_end: stack_top - STACK_SIZE - 65536,
         mapped: 0,
         insns: 0,
+        left: 0,
+        chunk: 0,
+        done: 0,
+        err: None,
         syscalls: 0,
         unknown: Vec::new(),
     };
@@ -2424,68 +2793,57 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
             Ok(()) => {
                 let text_len = (x_hi - x_lo) as u32;
                 let mut index: Vec<u32> = fresh(4 * text_len as usize + 64).chunks_exact(4).map(|_| 0u32).collect();
+                let none = D { run: run_form, kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 };
                 let mut decoded: Vec<D> = Vec::new();
-                decoded.push(D { kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 });
-                decoded.push(decoded[0]);
+                decoded.push(none);
+                decoded.push(D { run: run_step, ..none });
                 let code = unsafe { cpu.mem.regions[0].data.as_ptr().add((x_lo - lo) as usize) };
-                let mut pc = cpu.target(entry);
-                let (mut done, mut chunk, mut left) = (0u64, 0u32, 0u32);
-                let exit = loop {
-                    if left == 0 {
-                        done += chunk as u64;
-                        chunk = (limit - done).min(1 << 30) as u32;
-                        left = chunk;
-                        if chunk == 0 {
-                            break Exit::Limit;
-                        }
+                let form_at = |pc: u32| {
+                    if pc < text_len {
+                        unsafe { predecode(code.add(pc as usize), x_lo.wrapping_add(pc as u64)) }
+                    } else {
+                        None
                     }
-                    left -= 1;
+                };
+                let mut pc = cpu.target(entry);
+                let exit = loop {
                     if pc >= text_len {
-                        left += 1;
+                        if let Some(e) = cpu.err.take() {
+                            break e;
+                        }
                         cpu.leave(pc);
                         break Exit::Fault(cpu.rip, 0);
                     }
+                    if cpu.left == 0 {
+                        cpu.done += cpu.chunk as u64;
+                        cpu.chunk = (limit - cpu.done).min(1 << 30) as u32;
+                        cpu.left = cpu.chunk;
+                        if cpu.chunk == 0 {
+                            cpu.leave(pc);
+                            break Exit::Limit;
+                        }
+                    }
                     let known = unsafe { *index.as_ptr().add(pc as usize) };
-                    if known > 1 {
-                        let d = unsafe { &*decoded.as_ptr().add(known as usize) };
-                        seen(x_lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
-                        if d.cc != 0 || d.kind == K_RR_JCC || d.kind == K_RI_JCC {
-                            let jump = pc.wrapping_add(d.len as u32);
-                            seen(x_lo.wrapping_add(jump as u64), K_JCC, unsafe { rd32(code.add(jump as usize), &mut 0usize) });
-                        }
-                        match cpu.exec(d, pc, &mut left) {
-                            Ok(next) => pc = next,
-                            Err(e) => break e,
-                        }
+                    if known == 0 {
+                        index[pc as usize] = match form_at(pc) {
+                            Some(d) => {
+                                decoded.push(refine(d, pc + d.len as u32, &form_at));
+                                decoded.len() as u32 - 1
+                            }
+                            None => 1,
+                        };
                         continue;
                     }
-                    if known == 0 {
-                        match unsafe { predecode(code.add(pc as usize), x_lo.wrapping_add(pc as u64)) } {
-                            Some(d) => {
-                                let after = pc + d.len as u32;
-                                let next = if after < text_len {
-                                    unsafe { predecode(code.add(after as usize), x_lo.wrapping_add(after as u64)) }
-                                } else {
-                                    None
-                                };
-                                index[pc as usize] = decoded.len() as u32;
-                                decoded.push(refine(d, next, after));
-                                left += 1;
-                                continue;
-                            }
-                            None => index[pc as usize] = 1,
-                        }
+                    cpu.left -= 1;
+                    let d = unsafe { &*decoded.as_ptr().add(known as usize) };
+                    seen(x_lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
+                    if d.kind == K_RR_JCC || d.kind == K_RI_JCC {
+                        let jump = pc.wrapping_add(d.len as u32);
+                        seen(x_lo.wrapping_add(jump as u64), K_JCC, unsafe { rd32(code.add(jump as usize), &mut 0usize) });
                     }
-                    cpu.leave(pc);
-                    cpu.insns = done + (chunk - left) as u64;
-                    seen(cpu.rip, 0, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
-                    if let Err(e) = cpu.step() {
-                        break e;
-                    }
-                    pc = cpu.target(cpu.rip);
+                    pc = (d.run)(&mut cpu, d, pc);
                 };
-                cpu.insns = done + (chunk - left) as u64;
-                cpu.leave(pc);
+                cpu.insns = cpu.done + (cpu.chunk - cpu.left) as u64;
                 exit
             }
         }

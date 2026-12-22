@@ -387,3 +387,17 @@ python3 scripts/plot.py          # redraw docs/figures from data/
 ```
 
 A fresh clone was built and run this way (tests, execution and a CPU core proof of n = 10 with verification); `rattle/build-fib.sh` on a Rattle checkout reproduced the checked-in executable bit for bit (same SHA-256).
+
+## Profiling the emulator
+
+The guest's cycles by function, and the x86 instructions by form and by function of the executable:
+
+```sh
+CARGO_PROFILE_RELEASE_DEBUG=line-tables-only cargo run --release -p prove-rattle --bin profile -- --n 100000 n100000
+echo 100000 | cargo run --release -p x86emu --example x86profile -- rattle/fib/fib n100000
+python3 scripts/profile.py        # the tables, and docs/figures/emulator-cost.svg
+```
+
+The first command needs the guest built with line tables, which the environment variable asks
+for; its output for n = 0 and n = 100,000 is [data/profile-guest.csv](../data/profile-guest.csv), and
+the second command's is [data/profile-x86.csv](../data/profile-x86.csv).

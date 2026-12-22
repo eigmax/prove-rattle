@@ -104,6 +104,33 @@ def bars(name, title, ylabel, labels, values):
     save(name, parts)
 
 
+def hbars(name, title, xlabel, labels, values):
+    """Horizontal bars, the longest first, with the label to the left of each bar."""
+    left, row = 330, 30
+    height = T + B + row * len(labels)
+    top = max(values) * 1.15
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {height}" font-family="sans-serif" font-size="13">',
+        f'<rect width="{W}" height="{height}" fill="white"/>',
+        f'<text x="{W / 2}" y="18" text-anchor="middle" font-size="15" fill="{INK}">{title}</text>',
+        f'<text x="{(left + W - R) / 2}" y="{height - 18}" text-anchor="middle" fill="{INK}">{xlabel}</text>',
+    ]
+    for i in range(6):
+        v = top * i / 5
+        x = left + v / top * (W - left - R)
+        parts.append(f'<line x1="{x:.1f}" y1="{T}" x2="{x:.1f}" y2="{height - B}" stroke="{GRID}"/>')
+        parts.append(f'<text x="{x:.1f}" y="{height - B + 18}" text-anchor="middle" fill="{INK}">{v:.0f}</text>')
+    for g, (label, v) in enumerate(zip(labels, values)):
+        y = T + g * row + 6
+        width = v / top * (W - left - R)
+        text = label.split(":")[0]
+        parts.append(f'<rect x="{left}" y="{y}" width="{width:.1f}" height="{row - 12}" fill="{BLUE}"/>')
+        parts.append(f'<text x="{left - 8}" y="{y + 13}" text-anchor="end" font-size="12" fill="{INK}">{text}</text>')
+        parts.append(f'<text x="{left + width + 6:.1f}" y="{y + 13}" font-size="11" fill="{INK}">{v:.1f}</text>')
+    parts.append(f'<rect x="{left}" y="{T}" width="{W - left - R}" height="{height - T - B}" fill="none" stroke="{INK}"/>')
+    save(name, parts)
+
+
 def best(rows_, prover, kind):
     """The fastest run per cycle count, leaving out the first proof after a prover start."""
     out = {}

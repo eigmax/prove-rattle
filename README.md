@@ -114,6 +114,44 @@ Times are the fastest warm run for each n (all runs are in [data/proofs.csv](dat
 
 *Figure 3. Proving time of a compressed proof against Ziren cycles (logarithmic axes), on 24 CPU cores and on one GPU.*
 
+## Where the cycles go
+
+A profile of the guest (`profile`, in [host/src/bin/profile.rs](host/src/bin/profile.rs)) counts the
+Ziren cycles at each address of the guest and names the function there, also when it was inlined.
+The table is the difference between the runs of n = 100,000 and n = 0, so it is the cost of the
+Fibonacci loop alone: 5,202,727 x86 instructions.
+
+| part of the emulator | cycles per x86 instruction | share |
+|---|---|---|
+| instruction loop: counters, look-up of the decoded form, dispatch | 58.0 | 38.9% |
+| operands of a decoded form | 22.1 | 14.8% |
+| guest memory: address check and access | 22.1 | 14.8% |
+| register access by operand width | 17.6 | 11.8% |
+| 64-bit address arithmetic | 10.1 | 6.8% |
+| effective address | 8.7 | 5.9% |
+| flags and conditions | 5.3 | 3.6% |
+| arithmetic and logic | 4.0 | 2.7% |
+| loading the executable, SHA-256, commit, start and end of the guest | 1.0 | 0.6% |
+| total | 148.9 | 100% |
+
+![cost by part of the emulator](docs/figures/emulator-cost.svg)
+
+*Figure 4. Ziren cycles per x86 instruction in the Fibonacci loop, by part of the emulator.*
+
+The emulator already decodes each address once, so decoding is not in the table. Two thirds of the
+cost is bookkeeping around an instruction: the loop that counts it, finds its decoded form and
+dispatches (39%), and operand, register and address handling that is generic in the operand width
+(39% together). Flags are 3.6%.
+
+On the x86 side (`x86profile`, an example of the emulator), 99.9% of the instructions have a
+decoded form; `mov` between a register and memory is 56% of them. The baseline code generator
+keeps every value on the stack: one iteration of the loop is 35 instructions in `fib::fib` and 17
+in a call of `wrapping_add`. Of the 94,320 instructions before and after the loop, 89,909 are in
+the runtime's `_table_*` start-up functions.
+
+Both profiles: `python3 scripts/profile.py`, from [data/profile-guest.csv](data/profile-guest.csv)
+and [data/profile-x86.csv](data/profile-x86.csv).
+
 No Groth16 or PLONK wrap was made (it needs a circuit download of about 14 GB); `--prove groth16` is how to make one.
 
 ## Limits

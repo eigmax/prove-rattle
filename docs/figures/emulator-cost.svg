@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 370" font-family="sans-serif" font-size="13">
+<rect width="720" height="370" fill="white"/>
+<text x="360.0" y="18" text-anchor="middle" font-size="15" fill="#222">Ziren cycles per x86 instruction, by part of the emulator</text>
+<text x="510.0" y="352" text-anchor="middle" fill="#222">cycles per x86 instruction</text>
+<line x1="330.0" y1="30" x2="330.0" y2="300" stroke="#ddd"/>
+<text x="330.0" y="318" text-anchor="middle" fill="#222">0</text>
+<line x1="402.0" y1="30" x2="402.0" y2="300" stroke="#ddd"/>
+<text x="402.0" y="318" text-anchor="middle" fill="#222">13</text>
+<line x1="474.0" y1="30" x2="474.0" y2="300" stroke="#ddd"/>
+<text x="474.0" y="318" text-anchor="middle" fill="#222">27</text>
+<line x1="546.0" y1="30" x2="546.0" y2="300" stroke="#ddd"/>
+<text x="546.0" y="318" text-anchor="middle" fill="#222">40</text>
+<line x1="618.0" y1="30" x2="618.0" y2="300" stroke="#ddd"/>
+<text x="618.0" y="318" text-anchor="middle" fill="#222">53</text>
+<line x1="690.0" y1="30" x2="690.0" y2="300" stroke="#ddd"/>
+<text x="690.0" y="318" text-anchor="middle" fill="#222">67</text>
+<rect x="330" y="36" width="313.0" height="18" fill="#1f6fb2"/>
+<text x="322" y="49" text-anchor="end" font-size="12" fill="#222">instruction loop</text>
+<text x="649.0" y="49" font-size="11" fill="#222">58.0</text>
+<rect x="330" y="66" width="119.2" height="18" fill="#1f6fb2"/>
+<text x="322" y="79" text-anchor="end" font-size="12" fill="#222">operands of a decoded form</text>
+<text x="455.2" y="79" font-size="11" fill="#222">22.1</text>
+<rect x="330" y="96" width="119.2" height="18" fill="#1f6fb2"/>
+<text x="322" y="109" text-anchor="end" font-size="12" fill="#222">guest memory</text>
+<text x="455.2" y="109" font-size="11" fill="#222">22.1</text>
+<rect x="330" y="126" width="95.0" height="18" fill="#1f6fb2"/>
+<text x="322" y="139" text-anchor="end" font-size="12" fill="#222">register access by operand width</text>
+<text x="431.0" y="139" font-size="11" fill="#222">17.6</text>
+<rect x="330" y="156" width="54.7" height="18" fill="#1f6fb2"/>
+<text x="322" y="169" text-anchor="end" font-size="12" fill="#222">64-bit address arithmetic</text>
+<text x="390.7" y="169" font-size="11" fill="#222">10.1</text>
+<rect x="330" y="186" width="47.3" height="18" fill="#1f6fb2"/>
+<text x="322" y="199" text-anchor="end" font-size="12" fill="#222">effective address</text>
+<text x="383.3" y="199" font-size="11" fill="#222">8.7</text>
+<rect x="330" y="216" width="28.8" height="18" fill="#1f6fb2"/>
+<text x="322" y="229" text-anchor="end" font-size="12" fill="#222">flags and conditions</text>
+<text x="364.8" y="229" font-size="11" fill="#222">5.3</text>
+<rect x="330" y="246" width="21.5" height="18" fill="#1f6fb2"/>
+<text x="322" y="259" text-anchor="end" font-size="12" fill="#222">arithmetic and logic</text>
+<text x="357.5" y="259" font-size="11" fill="#222">4.0</text>
+<rect x="330" y="276" width="5.2" height="18" fill="#1f6fb2"/>
+<text x="322" y="289" text-anchor="end" font-size="12" fill="#222">loading the executable, SHA-256, commit, start and end of the guest</text>
+<text x="341.2" y="289" font-size="11" fill="#222">1.0</text>
+<rect x="330" y="30" width="360" height="270" fill="none" stroke="#222"/>
+</svg>

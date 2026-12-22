@@ -334,18 +334,14 @@ impl<'a> Cpu<'a> {
             0 | 2 => {
                 let c = (k == 2 && self.cf) as u64;
                 let r0 = a.wrapping_add(b).wrapping_add(c);
-                self.cf = if w == 8 { r0 < a || (c == 1 && r0 == a) } else { r0 > m };
                 let r = r0 & m;
-                self.of = neg((a ^ r) & (b ^ r), w);
-                self.szp(r, w);
+                self.flags_add(a, b, c, r0, w);
                 r
             }
             3 | 5 | 7 => {
                 let c = (k == 3 && self.cf) as u64;
                 let r = a.wrapping_sub(b).wrapping_sub(c) & m;
-                self.cf = a < b || (c == 1 && a == b);
-                self.of = neg((a ^ b) & (a ^ r), w);
-                self.szp(r, w);
+                self.flags_sub(a, b, c, r, w);
                 r
             }
             _ => {
@@ -354,12 +350,36 @@ impl<'a> Cpu<'a> {
                     4 => a & b,
                     _ => a ^ b,
                 };
-                self.cf = false;
-                self.of = false;
-                self.szp(r, w);
+                self.flags_logic(r, w);
                 r
             }
         }
+    }
+
+    /// The flags of `a + b + c`, whose sum before truncation to `w` bytes is `r0`.
+    #[inline(always)]
+    fn flags_add(&mut self, a: u64, b: u64, c: u64, r0: u64, w: usize) {
+        let m = mask(w);
+        self.cf = if w == 8 { r0 < a || (c == 1 && r0 == a) } else { r0 > m };
+        let r = r0 & m;
+        self.of = neg((a ^ r) & (b ^ r), w);
+        self.szp(r, w);
+    }
+
+    /// The flags of `a - b - c`, which is `r` in `w` bytes.
+    #[inline(always)]
+    fn flags_sub(&mut self, a: u64, b: u64, c: u64, r: u64, w: usize) {
+        self.cf = a < b || (c == 1 && a == b);
+        self.of = neg((a ^ b) & (a ^ r), w);
+        self.szp(r, w);
+    }
+
+    /// The flags of a bitwise result `r`.
+    #[inline(always)]
+    fn flags_logic(&mut self, r: u64, w: usize) {
+        self.cf = false;
+        self.of = false;
+        self.szp(r, w);
     }
 
     #[inline(always)]
@@ -1541,6 +1561,39 @@ const K_IMUL: u8 = 23;
 const K_CALL_RM: u8 = 24;
 const K_JMP_RM: u8 = 25;
 
+/// The name of a decoded form, as [`run_observed`] numbers them.
+pub fn form_name(kind: u8) -> &'static str {
+    const NAMES: [&str; 26] = [
+        "general decoder",
+        "alu r/m, r",
+        "alu r, r/m",
+        "alu r/m, imm",
+        "test r/m, r",
+        "mov r/m, r",
+        "mov r, r/m",
+        "lea",
+        "movsxd",
+        "mov r, imm",
+        "mov r/m, imm",
+        "shift r/m, imm",
+        "shift r/m, cl",
+        "push",
+        "pop",
+        "ret",
+        "call rel",
+        "jmp rel",
+        "jcc",
+        "setcc",
+        "cmovcc",
+        "movzx",
+        "movsx",
+        "imul r, r/m",
+        "call r/m",
+        "jmp r/m",
+    ];
+    NAMES.get(kind as usize).copied().unwrap_or("?")
+}
+
 /// Decodes at `p`, which is the code at `rip`. It declines whatever `step` should run.
 unsafe fn predecode(p: *const u8, rip: u64) -> Option<D> {
     let mut pos = 0usize;
@@ -1992,6 +2045,13 @@ fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64)> {
 
 /// Runs the executable to its exit, a trap, a fault or `limit` instructions.
 pub fn run(elf: &[u8], input: &[u8], limit: u64) -> Outcome {
+    run_observed(elf, input, limit, |_, _, _| {})
+}
+
+/// Like [`run`], and calls `seen` before every instruction with its address, the number of its
+/// decoded form (0 when the general decoder runs it) and its first four bytes (0 outside the
+/// image).
+pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u64, u8, u32)) -> Outcome {
     let mut mem = Mem { regions: Vec::new(), last: 0, slots: [(0, 0, core::ptr::null_mut()); 2] };
     let loaded = load(elf, &mut mem);
     let (entry, lo, hi, hi_file, phdr, phnum) = loaded.unwrap_or((0, 0, 0, 0, 0, 0));
@@ -2048,25 +2108,31 @@ pub fn run(elf: &[u8], input: &[u8], limit: u64) -> Outcome {
                     let off = cpu.rip.wrapping_sub(lo);
                     let r = if off < text_len {
                         let i = index[off as usize];
+                        let head = unsafe { rd32(code.add(off as usize), &mut 0usize) };
                         if i > 1 {
                             let d = unsafe { *decoded.as_ptr().add(i as usize) };
+                            seen(cpu.rip, d.kind, head);
                             cpu.exec(&d)
                         } else if i == 1 {
+                            seen(cpu.rip, 0, head);
                             cpu.step()
                         } else {
                             match unsafe { predecode(code.add(off as usize), cpu.rip) } {
                                 Some(d) => {
                                     index[off as usize] = decoded.len() as u32;
                                     decoded.push(d);
+                                    seen(cpu.rip, d.kind, head);
                                     cpu.exec(&d)
                                 }
                                 None => {
                                     index[off as usize] = 1;
+                                    seen(cpu.rip, 0, head);
                                     cpu.step()
                                 }
                             }
                         }
                     } else {
+                        seen(cpu.rip, 0, 0);
                         cpu.step()
                     };
                     if let Err(e) = r {

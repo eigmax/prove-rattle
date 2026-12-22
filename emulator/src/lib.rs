@@ -1690,6 +1690,13 @@ struct D {
     idx: u8,
     scale: u8,
     len: u8,
+    /// Nothing reads the flags that this instruction sets.
+    nf: bool,
+    /// For a comparison joined with the conditional jump that follows it: the jump's condition,
+    /// and the `pc` after the jump when it is taken and when it is not.
+    cc: u8,
+    jump: u32,
+    after: u32,
     disp: u64,
     imm: u64,
 }
@@ -1719,10 +1726,86 @@ const K_MOVSX: u8 = 22;
 const K_IMUL: u8 = 23;
 const K_CALL_RM: u8 = 24;
 const K_JMP_RM: u8 = 25;
+const K_ALU_RR64: u8 = 26;
+const K_ALU_RR32: u8 = 27;
+const K_ALU_RI64: u8 = 28;
+const K_ALU_RI32: u8 = 29;
+const K_MOV_RR64: u8 = 30;
+const K_MOV_RR32: u8 = 31;
+const K_LEA64: u8 = 32;
+const K_RR_JCC: u8 = 33;
+const K_RI_JCC: u8 = 34;
+
+/// Whether the form sets all the flags and reads none.
+fn sets_flags(d: &D) -> bool {
+    match d.kind {
+        K_ALU_RM_R | K_ALU_R_RM | K_ALU_IMM => d.k != 2 && d.k != 3,
+        K_TEST => true,
+        _ => false,
+    }
+}
+
+/// Replaces a decoded form by a narrower one that does the same, given the form `next` of the
+/// instruction that follows it, at `after`. The image's executable bytes do not change, so what
+/// follows an instruction is fixed.
+fn refine(mut d: D, next: Option<D>, after: u32) -> D {
+    let wide = d.ww == 4 || d.ww == 8;
+    if d.kind == K_ALU_R_RM && d.isreg {
+        (d.reg, d.rm) = (d.rm, d.reg);
+        d.kind = K_ALU_RM_R;
+    }
+    if d.kind == K_MOV_R_RM && d.isreg {
+        (d.reg, d.rm) = (d.rm, d.reg);
+        d.kind = K_MOV_RM_R;
+    }
+    if sets_flags(&d) {
+        match next {
+            Some(n) if sets_flags(&n) => d.nf = true,
+            Some(n) if n.kind == K_JCC && d.isreg && (d.k == 7 || d.kind == K_TEST) => {
+                d.cc = n.k;
+                d.after = after.wrapping_add(n.len as u32);
+                d.jump = d.after.wrapping_add(n.imm as u32);
+                if d.kind == K_TEST {
+                    d.k = 4;
+                }
+                d.kind = if d.kind == K_ALU_IMM { K_RI_JCC } else { K_RR_JCC };
+                return d;
+            }
+            _ => {}
+        }
+    }
+    if d.isreg && wide {
+        d.kind = match (d.kind, d.ww) {
+            (K_ALU_RM_R, 8) => K_ALU_RR64,
+            (K_ALU_RM_R, _) => K_ALU_RR32,
+            (K_ALU_IMM, 8) => K_ALU_RI64,
+            (K_ALU_IMM, _) => K_ALU_RI32,
+            (K_MOV_RM_R, 8) => K_MOV_RR64,
+            (K_MOV_RM_R, _) => K_MOV_RR32,
+            (kind, _) => kind,
+        };
+    }
+    if d.kind == K_LEA && d.ww == 8 {
+        d.kind = K_LEA64;
+    }
+    d
+}
+
+/// An addition, subtraction or bitwise operation without its flags.
+#[inline(always)]
+fn plain(k: u8, a: u64, b: u64) -> u64 {
+    match k {
+        0 => a.wrapping_add(b),
+        1 => a | b,
+        4 => a & b,
+        6 => a ^ b,
+        _ => a.wrapping_sub(b),
+    }
+}
 
 /// The name of a decoded form, as [`run_observed`] numbers them.
 pub fn form_name(kind: u8) -> &'static str {
-    const NAMES: [&str; 26] = [
+    const NAMES: [&str; 35] = [
         "general decoder",
         "alu r/m, r",
         "alu r, r/m",
@@ -1749,6 +1832,15 @@ pub fn form_name(kind: u8) -> &'static str {
         "imul r, r/m",
         "call r/m",
         "jmp r/m",
+        "alu r64, r64",
+        "alu r32, r32",
+        "alu r64, imm",
+        "alu r32, imm",
+        "mov r64, r64",
+        "mov r32, r32",
+        "lea r64",
+        "cmp or test r, r with jcc",
+        "cmp r, imm with jcc",
     ];
     NAMES.get(kind as usize).copied().unwrap_or("?")
 }
@@ -1782,7 +1874,7 @@ unsafe fn predecode(p: *const u8, rip: u64) -> Option<D> {
         4
     };
     let rexb = (rex & 1) << 3;
-    let mut d = D { kind: 0, k: 0, ww: w, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, disp: 0, imm: 0 };
+    let mut d = D { kind: 0, k: 0, ww: w, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 };
     let mut riprel = false;
     macro_rules! modrm {
         () => {{
@@ -2056,17 +2148,48 @@ impl<'a> Cpu<'a> {
         }
     }
 
-    /// Runs the decoded form `d` of the instruction at `lo + pc`, and returns the next `pc`.
+    /// Runs the decoded form `d` of the instruction at `lo + pc`, and returns the next `pc`. A form
+    /// that is two instructions takes one from `left` for the second, and runs only the first if
+    /// none is left.
     #[inline(always)]
-    fn exec(&mut self, d: &D, pc: u32) -> R<u32> {
+    fn exec(&mut self, d: &D, pc: u32, left: &mut u32) -> R<u32> {
         let w = d.ww as usize;
         let reg = d.reg as usize;
         let next = pc.wrapping_add(d.len as u32);
         match d.kind {
+            K_ALU_RR64 | K_ALU_RI64 => {
+                let a = self.r[d.rm as usize];
+                let b = if d.kind == K_ALU_RR64 { self.r[reg] } else { d.imm };
+                let r = if d.nf { plain(d.k, a, b) } else { self.alu_form(d.k, a, b, 8) };
+                if d.k != 7 {
+                    self.r[d.rm as usize] = r;
+                }
+            }
+            K_ALU_RR32 | K_ALU_RI32 => {
+                let a = self.r[d.rm as usize] as u32 as u64;
+                let b = if d.kind == K_ALU_RR32 { self.r[reg] as u32 as u64 } else { d.imm };
+                let r = if d.nf { plain(d.k, a, b) } else { self.alu_form(d.k, a, b, 4) };
+                if d.k != 7 {
+                    self.r[d.rm as usize] = r as u32 as u64;
+                }
+            }
+            K_MOV_RR64 => self.r[d.rm as usize] = self.r[reg],
+            K_MOV_RR32 => self.r[d.rm as usize] = self.r[reg] as u32 as u64,
+            K_LEA64 => self.r[reg] = self.ea(d),
+            K_RR_JCC | K_RI_JCC => {
+                let a = self.getr(d.rm as usize, w);
+                let b = if d.kind == K_RR_JCC { self.getr(reg, w) } else { d.imm };
+                self.alu_later(d.k, a, b, w);
+                if *left == 0 {
+                    return Ok(next);
+                }
+                *left -= 1;
+                return Ok(if self.cond(d.cc) { d.jump } else { d.after });
+            }
             K_ALU_RM_R => {
                 let a = self.dget(d, w)?;
                 let b = self.getr(reg, w);
-                let r = self.alu_form(d.k, a, b, w);
+                let r = if d.nf { plain(d.k, a, b) } else { self.alu_form(d.k, a, b, w) };
                 if d.k != 7 {
                     self.dset(d, w, r)?;
                 }
@@ -2074,14 +2197,14 @@ impl<'a> Cpu<'a> {
             K_ALU_R_RM => {
                 let b = self.dget(d, w)?;
                 let a = self.getr(reg, w);
-                let r = self.alu_form(d.k, a, b, w);
+                let r = if d.nf { plain(d.k, a, b) } else { self.alu_form(d.k, a, b, w) };
                 if d.k != 7 {
                     self.setr(reg, w, r);
                 }
             }
             K_ALU_IMM => {
                 let a = self.dget(d, w)?;
-                let r = self.alu_form(d.k, a, d.imm, w);
+                let r = if d.nf { plain(d.k, a, d.imm) } else { self.alu_form(d.k, a, d.imm, w) };
                 if d.k != 7 {
                     self.dset(d, w, r)?;
                 }
@@ -2089,7 +2212,9 @@ impl<'a> Cpu<'a> {
             K_TEST => {
                 let a = self.dget(d, w)?;
                 let b = self.getr(reg, w);
-                self.alu_later(4, a, b, w);
+                if !d.nf {
+                    self.alu_later(4, a, b, w);
+                }
             }
             K_MOV_RM_R => {
                 let v = self.getr(reg, w);
@@ -2300,7 +2425,7 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                 let text_len = (x_hi - x_lo) as u32;
                 let mut index: Vec<u32> = fresh(4 * text_len as usize + 64).chunks_exact(4).map(|_| 0u32).collect();
                 let mut decoded: Vec<D> = Vec::new();
-                decoded.push(D { kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, disp: 0, imm: 0 });
+                decoded.push(D { kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 });
                 decoded.push(decoded[0]);
                 let code = unsafe { cpu.mem.regions[0].data.as_ptr().add((x_lo - lo) as usize) };
                 let mut pc = cpu.target(entry);
@@ -2324,7 +2449,11 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                     if known > 1 {
                         let d = unsafe { &*decoded.as_ptr().add(known as usize) };
                         seen(x_lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
-                        match cpu.exec(d, pc) {
+                        if d.cc != 0 || d.kind == K_RR_JCC || d.kind == K_RI_JCC {
+                            let jump = pc.wrapping_add(d.len as u32);
+                            seen(x_lo.wrapping_add(jump as u64), K_JCC, unsafe { rd32(code.add(jump as usize), &mut 0usize) });
+                        }
+                        match cpu.exec(d, pc, &mut left) {
                             Ok(next) => pc = next,
                             Err(e) => break e,
                         }
@@ -2333,8 +2462,14 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                     if known == 0 {
                         match unsafe { predecode(code.add(pc as usize), x_lo.wrapping_add(pc as u64)) } {
                             Some(d) => {
+                                let after = pc + d.len as u32;
+                                let next = if after < text_len {
+                                    unsafe { predecode(code.add(after as usize), x_lo.wrapping_add(after as u64)) }
+                                } else {
+                                    None
+                                };
                                 index[pc as usize] = decoded.len() as u32;
-                                decoded.push(d);
+                                decoded.push(refine(d, next, after));
                                 left += 1;
                                 continue;
                             }

@@ -166,6 +166,10 @@ impl Mem {
 struct Cpu<'a> {
     r: [u64; 16],
     rip: u64,
+    /// The address of the image's first byte. A decoded form's instruction is at `lo + pc`.
+    lo: u64,
+    /// `rip` holds the next instruction's address, which no `pc` can say.
+    far: bool,
     cf: bool,
     zf: bool,
     sf: bool,
@@ -1928,11 +1932,35 @@ impl<'a> Cpu<'a> {
         }
     }
 
+    /// The `pc` of the address `to`. If it is not within 2 GiB above the image's base, `rip` gets
+    /// the address and `far` says so.
     #[inline(always)]
-    fn exec(&mut self, d: &D) -> R<()> {
+    fn target(&mut self, to: u64) -> u32 {
+        let offset = to.wrapping_sub(self.lo);
+        if offset < 1 << 31 {
+            offset as u32
+        } else {
+            self.rip = to;
+            self.far = true;
+            u32::MAX
+        }
+    }
+
+    /// Sets `rip` from a `pc` that `exec` or `target` returned.
+    fn leave(&mut self, pc: u32) {
+        if self.far {
+            self.far = false;
+        } else {
+            self.rip = self.lo.wrapping_add(pc as i32 as i64 as u64);
+        }
+    }
+
+    /// Runs the decoded form `d` of the instruction at `lo + pc`, and returns the next `pc`.
+    #[inline(always)]
+    fn exec(&mut self, d: &D, pc: u32) -> R<u32> {
         let w = d.ww as usize;
         let reg = d.reg as usize;
-        let next = self.rip.wrapping_add(d.len as u64);
+        let next = pc.wrapping_add(d.len as u32);
         match d.kind {
             K_ALU_RM_R => {
                 let a = self.dget(d, w)?;
@@ -1995,22 +2023,15 @@ impl<'a> Cpu<'a> {
                 self.r[d.rm as usize] = v;
             }
             K_RET => {
-                self.rip = self.pop()?;
-                return Ok(());
+                let to = self.pop()?;
+                return Ok(self.target(to));
             }
             K_CALL => {
-                self.push(next)?;
-                self.rip = next.wrapping_add(d.imm);
-                return Ok(());
+                self.push(self.lo.wrapping_add(next as u64))?;
+                return Ok(next.wrapping_add(d.imm as u32));
             }
-            K_JMP => {
-                self.rip = next.wrapping_add(d.imm);
-                return Ok(());
-            }
-            K_JCC => {
-                self.rip = if self.cond(d.k) { next.wrapping_add(d.imm) } else { next };
-                return Ok(());
-            }
+            K_JMP => return Ok(next.wrapping_add(d.imm as u32)),
+            K_JCC => return Ok(if self.cond(d.k) { next.wrapping_add(d.imm as u32) } else { next }),
             K_SETCC => {
                 let v = self.cond(d.k) as u64;
                 self.dset(d, 1, v)?;
@@ -2045,18 +2066,16 @@ impl<'a> Cpu<'a> {
                 self.setr(reg, w, r as u64);
             }
             K_CALL_RM => {
-                let t = self.dget(d, 8)?;
-                self.push(next)?;
-                self.rip = t;
-                return Ok(());
+                let to = self.dget(d, 8)?;
+                self.push(self.lo.wrapping_add(next as u64))?;
+                return Ok(self.target(to));
             }
             _ => {
-                self.rip = self.dget(d, 8)?;
-                return Ok(());
+                let to = self.dget(d, 8)?;
+                return Ok(self.target(to));
             }
         }
-        self.rip = next;
-        Ok(())
+        Ok(next)
     }
 }
 
@@ -2113,6 +2132,8 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
     let mut cpu = Cpu {
         r: [0; 16],
         rip: entry,
+        lo,
+        far: false,
         cf: false,
         zf: false,
         sf: false,
@@ -2148,51 +2169,56 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
         match r {
             Err(e) => e,
             Ok(()) => {
-                let text_len = hi_file - lo;
+                let text_len = (hi_file - lo) as u32;
                 let mut index: Vec<u32> = fresh(4 * text_len as usize + 64).chunks_exact(4).map(|_| 0u32).collect();
                 let mut decoded: Vec<D> = Vec::new();
                 decoded.push(D { kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, disp: 0, imm: 0 });
                 decoded.push(decoded[0]);
                 let code = cpu.mem.regions[0].data.as_ptr();
-                loop {
-                    if cpu.insns >= limit {
-                        break Exit::Limit;
-                    }
-                    cpu.insns += 1;
-                    let off = cpu.rip.wrapping_sub(lo);
-                    let r = if off < text_len {
-                        let i = index[off as usize];
-                        let head = unsafe { rd32(code.add(off as usize), &mut 0usize) };
-                        if i > 1 {
-                            let d = unsafe { *decoded.as_ptr().add(i as usize) };
-                            seen(cpu.rip, d.kind, head);
-                            cpu.exec(&d)
-                        } else if i == 1 {
-                            seen(cpu.rip, 0, head);
-                            cpu.step()
-                        } else {
-                            match unsafe { predecode(code.add(off as usize), cpu.rip) } {
-                                Some(d) => {
-                                    index[off as usize] = decoded.len() as u32;
-                                    decoded.push(d);
-                                    seen(cpu.rip, d.kind, head);
-                                    cpu.exec(&d)
-                                }
-                                None => {
-                                    index[off as usize] = 1;
-                                    seen(cpu.rip, 0, head);
-                                    cpu.step()
-                                }
-                            }
+                let mut pc = cpu.target(entry);
+                let (mut done, mut chunk, mut left) = (0u64, 0u32, 0u32);
+                let exit = loop {
+                    if left == 0 {
+                        done += chunk as u64;
+                        chunk = (limit - done).min(1 << 30) as u32;
+                        left = chunk;
+                        if chunk == 0 {
+                            break Exit::Limit;
                         }
-                    } else {
-                        seen(cpu.rip, 0, 0);
-                        cpu.step()
-                    };
-                    if let Err(e) = r {
+                    }
+                    left -= 1;
+                    let known = if pc < text_len { unsafe { *index.as_ptr().add(pc as usize) } } else { 1 };
+                    if known > 1 {
+                        let d = unsafe { &*decoded.as_ptr().add(known as usize) };
+                        seen(lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
+                        match cpu.exec(d, pc) {
+                            Ok(next) => pc = next,
+                            Err(e) => break e,
+                        }
+                        continue;
+                    }
+                    if known == 0 {
+                        match unsafe { predecode(code.add(pc as usize), lo.wrapping_add(pc as u64)) } {
+                            Some(d) => {
+                                index[pc as usize] = decoded.len() as u32;
+                                decoded.push(d);
+                                left += 1;
+                                continue;
+                            }
+                            None => index[pc as usize] = 1,
+                        }
+                    }
+                    cpu.leave(pc);
+                    cpu.insns = done + (chunk - left) as u64;
+                    seen(cpu.rip, 0, if pc < text_len { unsafe { rd32(code.add(pc as usize), &mut 0usize) } } else { 0 });
+                    if let Err(e) = cpu.step() {
                         break e;
                     }
-                }
+                    pc = cpu.target(cpu.rip);
+                };
+                cpu.insns = done + (chunk - left) as u64;
+                cpu.leave(pc);
+                exit
             }
         }
     };

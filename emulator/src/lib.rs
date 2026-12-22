@@ -72,6 +72,20 @@ fn fresh(len: usize) -> Vec<u8> {
     }
 }
 
+/// `len` zero words, in the same way.
+fn fresh_words(len: usize) -> Vec<u32> {
+    #[cfg(target_os = "zkvm")]
+    {
+        let mut v = Vec::with_capacity(len);
+        unsafe { v.set_len(len) };
+        v
+    }
+    #[cfg(not(target_os = "zkvm"))]
+    {
+        vec![0u32; len]
+    }
+}
+
 struct Region {
     base: u64,
     len: u64,
@@ -2985,7 +2999,7 @@ fn run_loop(elf: &[u8], input: &[u8], limit: u64, fast: bool, mut seen: impl FnM
             Err(e) => e,
             Ok(()) => {
                 let text_len = (x_hi - x_lo) as u32;
-                let mut index: Vec<u32> = fresh(4 * text_len as usize + 64).chunks_exact(4).map(|_| 0u32).collect();
+                let mut index: Vec<u32> = fresh_words(text_len as usize + 16);
                 let none = D { run: run_form, kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, nf: false, cc: 0, jump: 0, after: 0, disp: 0, imm: 0 };
                 let mut decoded: Vec<D> = Vec::new();
                 decoded.push(none);

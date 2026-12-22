@@ -1,25 +1,25 @@
-step,build,n,x86_instructions,zkvm_cycles
-baseline generator,baseline,0,94320,16087023
-baseline generator,baseline,10,95141,16214023
-baseline generator,baseline,100,101626,17179494
-baseline generator,baseline,1000,148539,24137143
-baseline generator,baseline,10000,616934,93604495
-baseline generator,baseline,100000,5297047,787700680
-baseline generator,baseline,1000000,52097348,7728545026
-dev generator,dev,0,402,492073
-dev generator,dev,10,519,508850
-dev generator,dev,100,1532,650587
-dev generator,dev,1000,6937,1359032
-dev generator,dev,10000,61020,8453949
-dev generator,dev,100000,601025,79284186
-dev generator,dev,1000000,6001082,787592124
-every pass (-O3),o3,0,324,485597
-every pass (-O3),o3,10,406,512596
-every pass (-O3),o3,100,832,618513
-every pass (-O3),o3,1000,2642,927477
-every pass (-O3),o3,10000,20673,4025674
-every pass (-O3),o3,100000,200689,34941727
-every pass (-O3),o3,1000000,2000711,344094687
+emulator,build,n,x86_instructions,zkvm_cycles
+first version,baseline,0,94320,16087023
+first version,baseline,10,95141,16214023
+first version,baseline,100,101626,17179494
+first version,baseline,1000,148539,24137143
+first version,baseline,10000,616934,93604495
+first version,baseline,100000,5297047,787700680
+first version,baseline,1000000,52097348,7728545026
+first version,dev,0,402,492073
+first version,dev,10,519,508850
+first version,dev,100,1532,650587
+first version,dev,1000,6937,1359032
+first version,dev,10000,61020,8453949
+first version,dev,100000,601025,79284186
+first version,dev,1000000,6001082,787592124
+first version,o3,0,324,485597
+first version,o3,10,406,512596
+first version,o3,100,832,618513
+first version,o3,1000,2642,927477
+first version,o3,10000,20673,4025674
+first version,o3,100000,200689,34941727
+first version,o3,1000000,2000711,344094687
 32-bit pc and countdown,baseline,0,94320,13237547
 32-bit pc and countdown,baseline,100000,5297047,585754090
 32-bit pc and countdown,dev,0,402,504372
@@ -56,3 +56,30 @@ one function per form,dev,0,402,569658
 one function per form,dev,100000,601025,39736198
 one function per form,o3,0,324,519338
 one function per form,o3,100000,200689,9491222
+small inner loop,baseline,0,94320,11732079
+small inner loop,baseline,100000,5297047,392971140
+small inner loop,dev,0,402,574572
+small inner loop,dev,100000,601025,21728494
+small inner loop,o3,0,324,524398
+small inner loop,o3,100000,200689,7752409
+form index not zeroed,baseline,0,94320,11651429
+form index not zeroed,baseline,10,95141,11737836
+form index not zeroed,baseline,100,101626,12225736
+form index not zeroed,baseline,1000,148539,15662412
+form index not zeroed,baseline,10000,616934,49983006
+form index not zeroed,baseline,100000,5297047,392890662
+form index not zeroed,baseline,1000000,52097348,3821913569
+form index not zeroed,dev,0,402,508058
+form index not zeroed,dev,10,519,518420
+form index not zeroed,dev,100,1532,579152
+form index not zeroed,dev,1000,6937,767968
+form index not zeroed,dev,10000,61020,2673000
+form index not zeroed,dev,100000,601025,21662008
+form index not zeroed,dev,1000000,6001082,211565613
+form index not zeroed,o3,0,324,457661
+form index not zeroed,o3,10,406,488492
+form index not zeroed,o3,100,832,638904
+form index not zeroed,o3,1000,2642,698335
+form index not zeroed,o3,10000,20673,1342071
+form index not zeroed,o3,100000,200689,7686695
+form index not zeroed,o3,1000000,2000711,71140274

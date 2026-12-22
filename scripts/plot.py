@@ -47,7 +47,7 @@ def save(name, parts):
     print("wrote", os.path.relpath(path, ROOT))
 
 
-def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=()):
+def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), connect=False):
     """series: (label, colour, [(x, y, point label)]). lines: (colour, a, b) for y = a + b x."""
     tx = (lambda v: math.log10(v)) if log else (lambda v: v)
     points = [p for _, _, ps in series for p in ps]
@@ -71,6 +71,9 @@ def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=()):
         path = " ".join(f"{px(x):.1f},{py(max(a + b * x, 10.0**y0 if log else 0)):.1f}" for x in steps)
         parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
     for i, (label, colour, ps) in enumerate(series):
+        if connect:
+            path = " ".join(f"{px(x):.1f},{py(y):.1f}" for x, y, _ in ps)
+            parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
         for x, y, text in ps:
             parts.append(f'<circle cx="{px(x):.1f}" cy="{py(y):.1f}" r="4" fill="{colour}"/>')
             if text:
@@ -175,6 +178,24 @@ def main():
         "cycles per x86 instruction",
         [r["program"] for r in programs],
         [float(r["zkvm_cycles"]) / float(r["x86_instructions"]) for r in programs],
+    )
+
+    steps = rows("steps.csv")
+    last = steps[-1]["emulator"]
+    variant = lambda emulator, build: [(float(r["n"]), float(r["zkvm_cycles"]), "") for r in steps if r["emulator"] == emulator and r["build"] == build and int(r["n"]) >= 10]
+    scatter(
+        "rattle-vs-rust.svg",
+        "Fibonacci: Ziren cycles of the Rattle builds on the emulator and of Rust for the zkVM",
+        "n (log scale)",
+        "Ziren cycles (log scale)",
+        [
+            ("Rust for the zkVM", "#2e8b57", [(float(r["n"]), float(r["zkvm_cycles"]), "") for r in rows("rust-fib.csv") if int(r["n"]) >= 10]),
+            ("Rattle O3, emulator now", BLUE, variant(last, "o3")),
+            ("Rattle O3, first emulator", "#e08a00", variant("first version", "o3")),
+            ("Rattle baseline, first emulator", RED, variant("first version", "baseline")),
+        ],
+        log=True,
+        connect=True,
     )
 
     proofs = rows("proofs.csv")

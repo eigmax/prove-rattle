@@ -40,13 +40,36 @@ def main():
 
     print("### cost reductions\n")
     steps = rows("steps.csv")
-    names = list(dict.fromkeys(r["step"] for r in steps))
+    emulators = list(dict.fromkeys(r["emulator"] for r in steps))
+    at = {(r["emulator"], r["build"], int(r["n"])): (int(r["x86_instructions"]), int(r["zkvm_cycles"])) for r in steps}
     lines = []
-    for name in names:
-        at = {int(r["n"]): (int(r["x86_instructions"]), int(r["zkvm_cycles"])) for r in steps if r["step"] == name}
-        (i0, c0), (i1, c1) = at[0], at[100000]
-        lines.append((name, f"{i0:,}", f"{(i1 - i0) / 100000:.1f}", f"{i1:,}", f"{c1:,}", f"{(c1 - c0) / (i1 - i0):.1f}", f"{c0 / 1e6:.2f} M"))
-    table(["step", "x86 instructions, n = 0", "x86 instructions per iteration", "x86 instructions, n = 100,000", "Ziren cycles, n = 100,000", "cycles per x86 instruction in the loop", "cycles, n = 0"], lines)
+    for emulator in emulators:
+        line = [emulator]
+        for build in ("baseline", "dev", "o3"):
+            (i0, c0), (i1, c1) = at[emulator, build, 0], at[emulator, build, 100000]
+            line += [f"{c1 / 1e6:.1f} M", f"{(c1 - c0) / (i1 - i0):.1f}"]
+        lines.append(line)
+    table(["emulator", "baseline build", "per x86 instruction", "dev build", "per x86 instruction", "O3 build", "per x86 instruction"], lines)
+
+    print("### builds\n")
+    table(
+        ["build", "x86 instructions, n = 0", "per iteration", "n = 100,000"],
+        [(build, f"{at['first version', build, 0][0]:,}", f"{(at['first version', build, 100000][0] - at['first version', build, 0][0]) / 100000:.1f}", f"{at['first version', build, 100000][0]:,}") for build in ("baseline", "dev", "o3")],
+    )
+
+    print("### Rattle on the emulator and Rust for the zkVM\n")
+    rust = {int(r["n"]): int(r["zkvm_cycles"]) for r in rows("rust-fib.csv")}
+    last = emulators[-1]
+    lines = []
+    for n in sorted(rust):
+        first_baseline, first_o3, now_o3 = at["first version", "baseline", n][1], at["first version", "o3", n][1], at[last, "o3", n][1]
+        lines.append((f"{n:,}", f"{first_baseline:,}", f"{first_o3:,}", f"{now_o3:,}", f"{rust[n]:,}", f"{first_baseline / rust[n]:,.0f}", f"{now_o3 / rust[n]:,.1f}"))
+    table(["n", "Rattle baseline, first emulator", "Rattle O3, first emulator", "Rattle O3, emulator now", "Rust", "baseline / Rust", "O3 now / Rust"], lines)
+    loop = lambda cycles: (cycles[1000000] - cycles[100000]) / 900000
+    o3 = {n: at[last, "o3", n] for n in (100000, 1000000)}
+    per_iteration = (o3[1000000][0] - o3[100000][0]) / 900000
+    per_instruction = (o3[1000000][1] - o3[100000][1]) / (o3[1000000][0] - o3[100000][0])
+    print(f"per iteration: Rattle O3 {per_iteration:.2f} x86 instructions x {per_instruction:.1f} cycles = {per_iteration * per_instruction:.1f} cycles; Rust {loop(rust):.1f} cycles\n")
 
     print("### programs\n")
     table(

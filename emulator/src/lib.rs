@@ -75,10 +75,14 @@ struct Region {
 struct Mem {
     regions: Vec<Region>,
     last: usize,
-    /// The first region, which is the only one: its base, its length and its bytes.
+    /// The first region, which is the only one: its base, its length and its bytes. Before the
+    /// image is loaded there are no bytes, and nothing may read or write.
     base: u64,
     len: u32,
     data: *mut u8,
+    /// The offset in the region of the first byte that the program may write. Below it are the
+    /// image's read-only and executable segments.
+    writable: u32,
 }
 
 impl Mem {
@@ -133,7 +137,11 @@ impl Mem {
 
     #[inline(always)]
     fn write(&mut self, addr: u64, size: usize, v: u64) -> R<()> {
-        let p = self.ptr(addr, size)?;
+        let off = addr.wrapping_sub(self.base);
+        if off >> 32 != 0 || off as u32 > self.len - size as u32 || (off as u32) < self.writable {
+            return Err(Exit::Fault(addr, size as u64));
+        }
+        let p = unsafe { self.data.add(off as u32 as usize) };
         unsafe {
             match size {
                 1 => *p = v as u8,
@@ -148,8 +156,12 @@ impl Mem {
         Ok(())
     }
 
+    /// The `len` bytes at `addr`, to write.
     fn bytes(&mut self, addr: u64, len: usize) -> R<&mut [u8]> {
         let (i, o) = self.locate(addr, len)?;
+        if o < self.writable as usize {
+            return Err(Exit::Fault(addr, len as u64));
+        }
         Ok(&mut self.regions[i].data[o..o + len])
     }
 
@@ -166,7 +178,7 @@ impl Mem {
 struct Cpu<'a> {
     r: [u64; 16],
     rip: u64,
-    /// The address of the image's first byte. A decoded form's instruction is at `lo + pc`.
+    /// The address of the executable segment's first byte. A decoded form's instruction is at `lo + pc`.
     lo: u64,
     /// `rip` holds the next instruction's address, which no `pc` can say.
     far: bool,
@@ -2079,7 +2091,10 @@ impl<'a> Cpu<'a> {
     }
 }
 
-fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64)> {
+/// Loads the image, and returns its entry, its first address, the ends of its memory and of its
+/// bytes from the file, the address and count of its program headers, and the bounds of its
+/// executable segment.
+fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64, u64, u64)> {
     if elf.len() < 64 || &elf[..4] != b"\x7fELF" || elf[4] != 2 {
         return None;
     }
@@ -2091,6 +2106,7 @@ fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64)> {
     let mut hi = 0u64;
     let mut hi_file = 0u64;
     let mut segs = Vec::new();
+    let (mut writable, mut fixed_end, mut executable) = (u64::MAX, 0u64, None);
     for i in 0..phnum {
         let ph = elf.get(phoff + i * phentsize..phoff + (i + 1) * phentsize)?;
         if u32::from_le_bytes([ph[0], ph[1], ph[2], ph[3]]) != 1 {
@@ -2101,10 +2117,25 @@ fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64)> {
         hi = hi.max((vaddr + memsz + 4095) & !4095);
         hi_file = hi_file.max((vaddr + filesz + 4095) & !4095);
         segs.push((offset as usize, vaddr, filesz as usize));
+        let flags = ph[4];
+        let (start, end) = (vaddr & !4095, (vaddr + memsz + 4095) & !4095);
+        if flags & 2 != 0 {
+            writable = writable.min(start);
+        } else {
+            fixed_end = fixed_end.max(end);
+        }
+        if flags & 1 != 0 {
+            if flags & 2 != 0 || executable.is_some() {
+                return None;
+            }
+            executable = Some((start, (vaddr + filesz + 4095) & !4095));
+        }
     }
-    if segs.is_empty() || hi - lo > ARENA - (1 << 26) {
+    if segs.is_empty() || hi - lo > ARENA - (1 << 26) || fixed_end > writable {
         return None;
     }
+    let (x_lo, x_hi) = executable?;
+    let writable = writable.min(hi);
     let bias = if lo < 0x10000 { 0x40_0000 } else { 0 };
     mem.add(lo + bias, ARENA);
     let r = mem.regions.last_mut()?;
@@ -2113,7 +2144,8 @@ fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64)> {
         let o = (vaddr - lo) as usize;
         r.data[o..o + filesz].copy_from_slice(src);
     }
-    Some((entry + bias, lo + bias, hi + bias, hi_file + bias, phoff as u64 + lo + bias, phnum as u64))
+    mem.writable = (writable - lo) as u32;
+    Some((entry + bias, lo + bias, hi + bias, hi_file + bias, phoff as u64 + lo + bias, phnum as u64, x_lo + bias, x_hi + bias))
 }
 
 /// Runs the executable to its exit, a trap, a fault or `limit` instructions.
@@ -2125,14 +2157,14 @@ pub fn run(elf: &[u8], input: &[u8], limit: u64) -> Outcome {
 /// decoded form (0 when the general decoder runs it) and its first four bytes (0 outside the
 /// image).
 pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u64, u8, u32)) -> Outcome {
-    let mut mem = Mem { regions: Vec::new(), last: 0, base: 0, len: 8, data: core::ptr::null_mut() };
+    let mut mem = Mem { regions: Vec::new(), last: 0, base: 0, len: 8, data: core::ptr::null_mut(), writable: 0 };
     let loaded = load(elf, &mut mem);
-    let (entry, lo, hi, hi_file, phdr, phnum) = loaded.unwrap_or((0, 0, 0, 0, 0, 0));
+    let (entry, lo, hi, hi_file, phdr, phnum, x_lo, x_hi) = loaded.unwrap_or((0, 0, 0, 0, 0, 0, 0, 0));
     let stack_top = lo + ARENA - 4 * 4096;
     let mut cpu = Cpu {
         r: [0; 16],
         rip: entry,
-        lo,
+        lo: x_lo,
         far: false,
         cf: false,
         zf: false,
@@ -2169,12 +2201,12 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
         match r {
             Err(e) => e,
             Ok(()) => {
-                let text_len = (hi_file - lo) as u32;
+                let text_len = (x_hi - x_lo) as u32;
                 let mut index: Vec<u32> = fresh(4 * text_len as usize + 64).chunks_exact(4).map(|_| 0u32).collect();
                 let mut decoded: Vec<D> = Vec::new();
                 decoded.push(D { kind: 0, k: 0, ww: 0, isreg: true, reg: 0, rm: 0, base: NONE, idx: NONE, scale: 0, len: 0, disp: 0, imm: 0 });
                 decoded.push(decoded[0]);
-                let code = cpu.mem.regions[0].data.as_ptr();
+                let code = unsafe { cpu.mem.regions[0].data.as_ptr().add((x_lo - lo) as usize) };
                 let mut pc = cpu.target(entry);
                 let (mut done, mut chunk, mut left) = (0u64, 0u32, 0u32);
                 let exit = loop {
@@ -2187,10 +2219,15 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                         }
                     }
                     left -= 1;
-                    let known = if pc < text_len { unsafe { *index.as_ptr().add(pc as usize) } } else { 1 };
+                    if pc >= text_len {
+                        left += 1;
+                        cpu.leave(pc);
+                        break Exit::Fault(cpu.rip, 0);
+                    }
+                    let known = unsafe { *index.as_ptr().add(pc as usize) };
                     if known > 1 {
                         let d = unsafe { &*decoded.as_ptr().add(known as usize) };
-                        seen(lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
+                        seen(x_lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
                         match cpu.exec(d, pc) {
                             Ok(next) => pc = next,
                             Err(e) => break e,
@@ -2198,7 +2235,7 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                         continue;
                     }
                     if known == 0 {
-                        match unsafe { predecode(code.add(pc as usize), lo.wrapping_add(pc as u64)) } {
+                        match unsafe { predecode(code.add(pc as usize), x_lo.wrapping_add(pc as u64)) } {
                             Some(d) => {
                                 index[pc as usize] = decoded.len() as u32;
                                 decoded.push(d);
@@ -2210,7 +2247,7 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                     }
                     cpu.leave(pc);
                     cpu.insns = done + (chunk - left) as u64;
-                    seen(cpu.rip, 0, if pc < text_len { unsafe { rd32(code.add(pc as usize), &mut 0usize) } } else { 0 });
+                    seen(cpu.rip, 0, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
                     if let Err(e) = cpu.step() {
                         break e;
                     }
@@ -2223,7 +2260,7 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
         }
     };
     let mut stack = Vec::new();
-    if !matches!(exit, Exit::Code(_)) {
+    if !matches!(exit, Exit::Code(_) | Exit::BadElf) {
         stack.push(lo);
         stack.push(cpu.rip);
         for i in 0..4096u64 {

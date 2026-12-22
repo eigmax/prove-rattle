@@ -354,7 +354,8 @@ Rattle route is worth its cost only for a program whose contracts were checked.
 
 ## Other routes
 
-What a look at the Rattle sources (commit `3237c1496`) says about the alternatives:
+What a look at the Rattle sources (commit `3237c1496`) says about the alternatives (the full study, with
+sources and estimates, is in [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md)):
 
 - **A MIPS (zkVM) backend in the Rattle compiler.** The MIR semantics is parametric in the target
   (32-bit and system-call-free targets are modelled), but the compiler's code is x86-64 only. An

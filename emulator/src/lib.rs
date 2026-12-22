@@ -1923,17 +1923,16 @@ fn run_jcc<const C: u8>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
     }
 }
 
-/// `cmp` on registers of 8 bytes, or on one and an immediate, with the jump on `C` after it.
-fn run_cmp_jcc64<const C: u8, const IMM: bool, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
-    let a = cpu.reg(d.rm);
-    let b = if IMM { d.imm } else { cpu.reg(d.reg) };
-    if !NF {
-        cpu.alu_later(7, a, b, 8);
+/// `cmp` on registers of `W` bytes (4 or 8), or on one and an immediate, with the jump on `C`
+/// after it.
+fn run_cmp_jcc<const C: u8, const IMM: bool, const NF: bool, const W: usize>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let m = mask(W);
+    let a = cpu.reg(d.rm) & m;
+    let b = if IMM { d.imm & m } else { cpu.reg(d.reg) & m };
+    if !NF || cpu.left == 0 {
+        cpu.alu_later(7, a, b, W);
     }
     if cpu.left == 0 {
-        if NF {
-            cpu.alu_later(7, a, b, 8);
-        }
         return pc.wrapping_add(d.len as u32);
     }
     cpu.left -= 1;
@@ -1941,10 +1940,39 @@ fn run_cmp_jcc64<const C: u8, const IMM: bool, const NF: bool>(cpu: &mut Cpu, d:
         1 => a < b,
         2 => a == b,
         3 => a <= b,
-        6 => (a as i64) < (b as i64),
-        7 => (a as i64) <= (b as i64),
+        6 => (sx(a, W) as i64) < (sx(b, W) as i64),
+        7 => (sx(a, W) as i64) <= (sx(b, W) as i64),
         _ => {
-            cpu.alu_later(7, a, b, 8);
+            cpu.alu_later(7, a, b, W);
+            cpu.cond(C & 14)
+        }
+    };
+    if holds ^ (C & 1 == 1) {
+        d.jump
+    } else {
+        d.after
+    }
+}
+
+/// `test` on registers of `W` bytes (4 or 8), with the jump on `C` after it.
+fn run_test_jcc<const C: u8, const NF: bool, const W: usize>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let m = mask(W);
+    let (a, b) = (cpu.reg(d.rm) & m, cpu.reg(d.reg) & m);
+    let r = a & b;
+    if !NF || cpu.left == 0 {
+        cpu.alu_later(4, a, b, W);
+    }
+    if cpu.left == 0 {
+        return pc.wrapping_add(d.len as u32);
+    }
+    cpu.left -= 1;
+    let holds = match C >> 1 {
+        0 | 1 => false,
+        2 | 3 => r == 0,
+        4 | 6 => neg(r, W),
+        7 => r == 0 || neg(r, W),
+        _ => {
+            cpu.alu_later(4, a, b, W);
             cpu.cond(C & 14)
         }
     };
@@ -2084,73 +2112,213 @@ fn runner(d: &D) -> Run {
             _ => run_form,
         },
         K_RR_JCC if d.ww == 8 && d.k == 7 => match (d.cc & 15, d.nf) {
-        (0, false) => run_cmp_jcc64::<0, false, false>,
-        (0, true) => run_cmp_jcc64::<0, false, true>,
-        (1, false) => run_cmp_jcc64::<1, false, false>,
-        (1, true) => run_cmp_jcc64::<1, false, true>,
-        (2, false) => run_cmp_jcc64::<2, false, false>,
-        (2, true) => run_cmp_jcc64::<2, false, true>,
-        (3, false) => run_cmp_jcc64::<3, false, false>,
-        (3, true) => run_cmp_jcc64::<3, false, true>,
-        (4, false) => run_cmp_jcc64::<4, false, false>,
-        (4, true) => run_cmp_jcc64::<4, false, true>,
-        (5, false) => run_cmp_jcc64::<5, false, false>,
-        (5, true) => run_cmp_jcc64::<5, false, true>,
-        (6, false) => run_cmp_jcc64::<6, false, false>,
-        (6, true) => run_cmp_jcc64::<6, false, true>,
-        (7, false) => run_cmp_jcc64::<7, false, false>,
-        (7, true) => run_cmp_jcc64::<7, false, true>,
-        (8, false) => run_cmp_jcc64::<8, false, false>,
-        (8, true) => run_cmp_jcc64::<8, false, true>,
-        (9, false) => run_cmp_jcc64::<9, false, false>,
-        (9, true) => run_cmp_jcc64::<9, false, true>,
-        (10, false) => run_cmp_jcc64::<10, false, false>,
-        (10, true) => run_cmp_jcc64::<10, false, true>,
-        (11, false) => run_cmp_jcc64::<11, false, false>,
-        (11, true) => run_cmp_jcc64::<11, false, true>,
-        (12, false) => run_cmp_jcc64::<12, false, false>,
-        (12, true) => run_cmp_jcc64::<12, false, true>,
-        (13, false) => run_cmp_jcc64::<13, false, false>,
-        (13, true) => run_cmp_jcc64::<13, false, true>,
-        (14, false) => run_cmp_jcc64::<14, false, false>,
-        (14, true) => run_cmp_jcc64::<14, false, true>,
-        (15, false) => run_cmp_jcc64::<15, false, false>,
-        (15, true) => run_cmp_jcc64::<15, false, true>,
+            (0, false) => run_cmp_jcc::<0, false, false, 8>,
+            (0, true) => run_cmp_jcc::<0, false, true, 8>,
+            (1, false) => run_cmp_jcc::<1, false, false, 8>,
+            (1, true) => run_cmp_jcc::<1, false, true, 8>,
+            (2, false) => run_cmp_jcc::<2, false, false, 8>,
+            (2, true) => run_cmp_jcc::<2, false, true, 8>,
+            (3, false) => run_cmp_jcc::<3, false, false, 8>,
+            (3, true) => run_cmp_jcc::<3, false, true, 8>,
+            (4, false) => run_cmp_jcc::<4, false, false, 8>,
+            (4, true) => run_cmp_jcc::<4, false, true, 8>,
+            (5, false) => run_cmp_jcc::<5, false, false, 8>,
+            (5, true) => run_cmp_jcc::<5, false, true, 8>,
+            (6, false) => run_cmp_jcc::<6, false, false, 8>,
+            (6, true) => run_cmp_jcc::<6, false, true, 8>,
+            (7, false) => run_cmp_jcc::<7, false, false, 8>,
+            (7, true) => run_cmp_jcc::<7, false, true, 8>,
+            (8, false) => run_cmp_jcc::<8, false, false, 8>,
+            (8, true) => run_cmp_jcc::<8, false, true, 8>,
+            (9, false) => run_cmp_jcc::<9, false, false, 8>,
+            (9, true) => run_cmp_jcc::<9, false, true, 8>,
+            (10, false) => run_cmp_jcc::<10, false, false, 8>,
+            (10, true) => run_cmp_jcc::<10, false, true, 8>,
+            (11, false) => run_cmp_jcc::<11, false, false, 8>,
+            (11, true) => run_cmp_jcc::<11, false, true, 8>,
+            (12, false) => run_cmp_jcc::<12, false, false, 8>,
+            (12, true) => run_cmp_jcc::<12, false, true, 8>,
+            (13, false) => run_cmp_jcc::<13, false, false, 8>,
+            (13, true) => run_cmp_jcc::<13, false, true, 8>,
+            (14, false) => run_cmp_jcc::<14, false, false, 8>,
+            (14, true) => run_cmp_jcc::<14, false, true, 8>,
+            (15, false) => run_cmp_jcc::<15, false, false, 8>,
+            (15, true) => run_cmp_jcc::<15, false, true, 8>,
+            _ => run_form,
+        },
+        K_RR_JCC if d.ww == 8 && d.k == 4 => match (d.cc & 15, d.nf) {
+            (0, false) => run_test_jcc::<0, false, 8>,
+            (0, true) => run_test_jcc::<0, true, 8>,
+            (1, false) => run_test_jcc::<1, false, 8>,
+            (1, true) => run_test_jcc::<1, true, 8>,
+            (2, false) => run_test_jcc::<2, false, 8>,
+            (2, true) => run_test_jcc::<2, true, 8>,
+            (3, false) => run_test_jcc::<3, false, 8>,
+            (3, true) => run_test_jcc::<3, true, 8>,
+            (4, false) => run_test_jcc::<4, false, 8>,
+            (4, true) => run_test_jcc::<4, true, 8>,
+            (5, false) => run_test_jcc::<5, false, 8>,
+            (5, true) => run_test_jcc::<5, true, 8>,
+            (6, false) => run_test_jcc::<6, false, 8>,
+            (6, true) => run_test_jcc::<6, true, 8>,
+            (7, false) => run_test_jcc::<7, false, 8>,
+            (7, true) => run_test_jcc::<7, true, 8>,
+            (8, false) => run_test_jcc::<8, false, 8>,
+            (8, true) => run_test_jcc::<8, true, 8>,
+            (9, false) => run_test_jcc::<9, false, 8>,
+            (9, true) => run_test_jcc::<9, true, 8>,
+            (10, false) => run_test_jcc::<10, false, 8>,
+            (10, true) => run_test_jcc::<10, true, 8>,
+            (11, false) => run_test_jcc::<11, false, 8>,
+            (11, true) => run_test_jcc::<11, true, 8>,
+            (12, false) => run_test_jcc::<12, false, 8>,
+            (12, true) => run_test_jcc::<12, true, 8>,
+            (13, false) => run_test_jcc::<13, false, 8>,
+            (13, true) => run_test_jcc::<13, true, 8>,
+            (14, false) => run_test_jcc::<14, false, 8>,
+            (14, true) => run_test_jcc::<14, true, 8>,
+            (15, false) => run_test_jcc::<15, false, 8>,
+            (15, true) => run_test_jcc::<15, true, 8>,
             _ => run_form,
         },
         K_RI_JCC if d.ww == 8 => match (d.cc & 15, d.nf) {
-        (0, false) => run_cmp_jcc64::<0, true, false>,
-        (0, true) => run_cmp_jcc64::<0, true, true>,
-        (1, false) => run_cmp_jcc64::<1, true, false>,
-        (1, true) => run_cmp_jcc64::<1, true, true>,
-        (2, false) => run_cmp_jcc64::<2, true, false>,
-        (2, true) => run_cmp_jcc64::<2, true, true>,
-        (3, false) => run_cmp_jcc64::<3, true, false>,
-        (3, true) => run_cmp_jcc64::<3, true, true>,
-        (4, false) => run_cmp_jcc64::<4, true, false>,
-        (4, true) => run_cmp_jcc64::<4, true, true>,
-        (5, false) => run_cmp_jcc64::<5, true, false>,
-        (5, true) => run_cmp_jcc64::<5, true, true>,
-        (6, false) => run_cmp_jcc64::<6, true, false>,
-        (6, true) => run_cmp_jcc64::<6, true, true>,
-        (7, false) => run_cmp_jcc64::<7, true, false>,
-        (7, true) => run_cmp_jcc64::<7, true, true>,
-        (8, false) => run_cmp_jcc64::<8, true, false>,
-        (8, true) => run_cmp_jcc64::<8, true, true>,
-        (9, false) => run_cmp_jcc64::<9, true, false>,
-        (9, true) => run_cmp_jcc64::<9, true, true>,
-        (10, false) => run_cmp_jcc64::<10, true, false>,
-        (10, true) => run_cmp_jcc64::<10, true, true>,
-        (11, false) => run_cmp_jcc64::<11, true, false>,
-        (11, true) => run_cmp_jcc64::<11, true, true>,
-        (12, false) => run_cmp_jcc64::<12, true, false>,
-        (12, true) => run_cmp_jcc64::<12, true, true>,
-        (13, false) => run_cmp_jcc64::<13, true, false>,
-        (13, true) => run_cmp_jcc64::<13, true, true>,
-        (14, false) => run_cmp_jcc64::<14, true, false>,
-        (14, true) => run_cmp_jcc64::<14, true, true>,
-        (15, false) => run_cmp_jcc64::<15, true, false>,
-        (15, true) => run_cmp_jcc64::<15, true, true>,
+            (0, false) => run_cmp_jcc::<0, true, false, 8>,
+            (0, true) => run_cmp_jcc::<0, true, true, 8>,
+            (1, false) => run_cmp_jcc::<1, true, false, 8>,
+            (1, true) => run_cmp_jcc::<1, true, true, 8>,
+            (2, false) => run_cmp_jcc::<2, true, false, 8>,
+            (2, true) => run_cmp_jcc::<2, true, true, 8>,
+            (3, false) => run_cmp_jcc::<3, true, false, 8>,
+            (3, true) => run_cmp_jcc::<3, true, true, 8>,
+            (4, false) => run_cmp_jcc::<4, true, false, 8>,
+            (4, true) => run_cmp_jcc::<4, true, true, 8>,
+            (5, false) => run_cmp_jcc::<5, true, false, 8>,
+            (5, true) => run_cmp_jcc::<5, true, true, 8>,
+            (6, false) => run_cmp_jcc::<6, true, false, 8>,
+            (6, true) => run_cmp_jcc::<6, true, true, 8>,
+            (7, false) => run_cmp_jcc::<7, true, false, 8>,
+            (7, true) => run_cmp_jcc::<7, true, true, 8>,
+            (8, false) => run_cmp_jcc::<8, true, false, 8>,
+            (8, true) => run_cmp_jcc::<8, true, true, 8>,
+            (9, false) => run_cmp_jcc::<9, true, false, 8>,
+            (9, true) => run_cmp_jcc::<9, true, true, 8>,
+            (10, false) => run_cmp_jcc::<10, true, false, 8>,
+            (10, true) => run_cmp_jcc::<10, true, true, 8>,
+            (11, false) => run_cmp_jcc::<11, true, false, 8>,
+            (11, true) => run_cmp_jcc::<11, true, true, 8>,
+            (12, false) => run_cmp_jcc::<12, true, false, 8>,
+            (12, true) => run_cmp_jcc::<12, true, true, 8>,
+            (13, false) => run_cmp_jcc::<13, true, false, 8>,
+            (13, true) => run_cmp_jcc::<13, true, true, 8>,
+            (14, false) => run_cmp_jcc::<14, true, false, 8>,
+            (14, true) => run_cmp_jcc::<14, true, true, 8>,
+            (15, false) => run_cmp_jcc::<15, true, false, 8>,
+            (15, true) => run_cmp_jcc::<15, true, true, 8>,
+            _ => run_form,
+        },
+        K_RR_JCC if d.ww == 4 && d.k == 7 => match (d.cc & 15, d.nf) {
+            (0, false) => run_cmp_jcc::<0, false, false, 4>,
+            (0, true) => run_cmp_jcc::<0, false, true, 4>,
+            (1, false) => run_cmp_jcc::<1, false, false, 4>,
+            (1, true) => run_cmp_jcc::<1, false, true, 4>,
+            (2, false) => run_cmp_jcc::<2, false, false, 4>,
+            (2, true) => run_cmp_jcc::<2, false, true, 4>,
+            (3, false) => run_cmp_jcc::<3, false, false, 4>,
+            (3, true) => run_cmp_jcc::<3, false, true, 4>,
+            (4, false) => run_cmp_jcc::<4, false, false, 4>,
+            (4, true) => run_cmp_jcc::<4, false, true, 4>,
+            (5, false) => run_cmp_jcc::<5, false, false, 4>,
+            (5, true) => run_cmp_jcc::<5, false, true, 4>,
+            (6, false) => run_cmp_jcc::<6, false, false, 4>,
+            (6, true) => run_cmp_jcc::<6, false, true, 4>,
+            (7, false) => run_cmp_jcc::<7, false, false, 4>,
+            (7, true) => run_cmp_jcc::<7, false, true, 4>,
+            (8, false) => run_cmp_jcc::<8, false, false, 4>,
+            (8, true) => run_cmp_jcc::<8, false, true, 4>,
+            (9, false) => run_cmp_jcc::<9, false, false, 4>,
+            (9, true) => run_cmp_jcc::<9, false, true, 4>,
+            (10, false) => run_cmp_jcc::<10, false, false, 4>,
+            (10, true) => run_cmp_jcc::<10, false, true, 4>,
+            (11, false) => run_cmp_jcc::<11, false, false, 4>,
+            (11, true) => run_cmp_jcc::<11, false, true, 4>,
+            (12, false) => run_cmp_jcc::<12, false, false, 4>,
+            (12, true) => run_cmp_jcc::<12, false, true, 4>,
+            (13, false) => run_cmp_jcc::<13, false, false, 4>,
+            (13, true) => run_cmp_jcc::<13, false, true, 4>,
+            (14, false) => run_cmp_jcc::<14, false, false, 4>,
+            (14, true) => run_cmp_jcc::<14, false, true, 4>,
+            (15, false) => run_cmp_jcc::<15, false, false, 4>,
+            (15, true) => run_cmp_jcc::<15, false, true, 4>,
+            _ => run_form,
+        },
+        K_RR_JCC if d.ww == 4 && d.k == 4 => match (d.cc & 15, d.nf) {
+            (0, false) => run_test_jcc::<0, false, 4>,
+            (0, true) => run_test_jcc::<0, true, 4>,
+            (1, false) => run_test_jcc::<1, false, 4>,
+            (1, true) => run_test_jcc::<1, true, 4>,
+            (2, false) => run_test_jcc::<2, false, 4>,
+            (2, true) => run_test_jcc::<2, true, 4>,
+            (3, false) => run_test_jcc::<3, false, 4>,
+            (3, true) => run_test_jcc::<3, true, 4>,
+            (4, false) => run_test_jcc::<4, false, 4>,
+            (4, true) => run_test_jcc::<4, true, 4>,
+            (5, false) => run_test_jcc::<5, false, 4>,
+            (5, true) => run_test_jcc::<5, true, 4>,
+            (6, false) => run_test_jcc::<6, false, 4>,
+            (6, true) => run_test_jcc::<6, true, 4>,
+            (7, false) => run_test_jcc::<7, false, 4>,
+            (7, true) => run_test_jcc::<7, true, 4>,
+            (8, false) => run_test_jcc::<8, false, 4>,
+            (8, true) => run_test_jcc::<8, true, 4>,
+            (9, false) => run_test_jcc::<9, false, 4>,
+            (9, true) => run_test_jcc::<9, true, 4>,
+            (10, false) => run_test_jcc::<10, false, 4>,
+            (10, true) => run_test_jcc::<10, true, 4>,
+            (11, false) => run_test_jcc::<11, false, 4>,
+            (11, true) => run_test_jcc::<11, true, 4>,
+            (12, false) => run_test_jcc::<12, false, 4>,
+            (12, true) => run_test_jcc::<12, true, 4>,
+            (13, false) => run_test_jcc::<13, false, 4>,
+            (13, true) => run_test_jcc::<13, true, 4>,
+            (14, false) => run_test_jcc::<14, false, 4>,
+            (14, true) => run_test_jcc::<14, true, 4>,
+            (15, false) => run_test_jcc::<15, false, 4>,
+            (15, true) => run_test_jcc::<15, true, 4>,
+            _ => run_form,
+        },
+        K_RI_JCC if d.ww == 4 => match (d.cc & 15, d.nf) {
+            (0, false) => run_cmp_jcc::<0, true, false, 4>,
+            (0, true) => run_cmp_jcc::<0, true, true, 4>,
+            (1, false) => run_cmp_jcc::<1, true, false, 4>,
+            (1, true) => run_cmp_jcc::<1, true, true, 4>,
+            (2, false) => run_cmp_jcc::<2, true, false, 4>,
+            (2, true) => run_cmp_jcc::<2, true, true, 4>,
+            (3, false) => run_cmp_jcc::<3, true, false, 4>,
+            (3, true) => run_cmp_jcc::<3, true, true, 4>,
+            (4, false) => run_cmp_jcc::<4, true, false, 4>,
+            (4, true) => run_cmp_jcc::<4, true, true, 4>,
+            (5, false) => run_cmp_jcc::<5, true, false, 4>,
+            (5, true) => run_cmp_jcc::<5, true, true, 4>,
+            (6, false) => run_cmp_jcc::<6, true, false, 4>,
+            (6, true) => run_cmp_jcc::<6, true, true, 4>,
+            (7, false) => run_cmp_jcc::<7, true, false, 4>,
+            (7, true) => run_cmp_jcc::<7, true, true, 4>,
+            (8, false) => run_cmp_jcc::<8, true, false, 4>,
+            (8, true) => run_cmp_jcc::<8, true, true, 4>,
+            (9, false) => run_cmp_jcc::<9, true, false, 4>,
+            (9, true) => run_cmp_jcc::<9, true, true, 4>,
+            (10, false) => run_cmp_jcc::<10, true, false, 4>,
+            (10, true) => run_cmp_jcc::<10, true, true, 4>,
+            (11, false) => run_cmp_jcc::<11, true, false, 4>,
+            (11, true) => run_cmp_jcc::<11, true, true, 4>,
+            (12, false) => run_cmp_jcc::<12, true, false, 4>,
+            (12, true) => run_cmp_jcc::<12, true, true, 4>,
+            (13, false) => run_cmp_jcc::<13, true, false, 4>,
+            (13, true) => run_cmp_jcc::<13, true, true, 4>,
+            (14, false) => run_cmp_jcc::<14, true, false, 4>,
+            (14, true) => run_cmp_jcc::<14, true, true, 4>,
+            (15, false) => run_cmp_jcc::<15, true, false, 4>,
+            (15, true) => run_cmp_jcc::<15, true, true, 4>,
             _ => run_form,
         },
         _ => run_form,
@@ -2731,13 +2899,38 @@ fn load(elf: &[u8], mem: &mut Mem) -> Option<(u64, u64, u64, u64, u64, u64, u64,
 
 /// Runs the executable to its exit, a trap, a fault or `limit` instructions.
 pub fn run(elf: &[u8], input: &[u8], limit: u64) -> Outcome {
-    run_observed(elf, input, limit, |_, _, _| {})
+    run_loop(elf, input, limit, true, |_, _, _| {})
 }
 
 /// Like [`run`], and calls `seen` before every instruction with its address, the number of its
 /// decoded form (0 when the general decoder runs it) and its first four bytes (0 outside the
 /// image).
-pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u64, u8, u32)) -> Outcome {
+pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, seen: impl FnMut(u64, u8, u32)) -> Outcome {
+    run_loop(elf, input, limit, false, seen)
+}
+
+/// Runs decoded forms from `pc` until the instruction there has none yet, is outside the code, or
+/// has to be counted against the limit, and returns that `pc`. `index` has the offset in `forms`
+/// of the form of each `pc` below `text_len`, or 0.
+#[inline(never)]
+fn spin(cpu: &mut Cpu, index: *const u32, forms: *const D, text_len: u32, mut pc: u32) -> u32 {
+    loop {
+        if pc >= text_len {
+            return pc;
+        }
+        let at = unsafe { *index.add(pc as usize) };
+        let left = cpu.left;
+        if at == 0 || left == 0 {
+            return pc;
+        }
+        cpu.left = left - 1;
+        let d = unsafe { &*forms.byte_add(at as usize) };
+        pc = (d.run)(cpu, d, pc);
+    }
+}
+
+/// `fast` leaves `seen` out for the instructions that `spin` runs.
+fn run_loop(elf: &[u8], input: &[u8], limit: u64, fast: bool, mut seen: impl FnMut(u64, u8, u32)) -> Outcome {
     let mut mem = Mem { regions: Vec::new(), last: 0, base: 0, len: 8, data: core::ptr::null_mut(), writable: 0 };
     let loaded = load(elf, &mut mem);
     let (entry, lo, hi, hi_file, phdr, phnum, x_lo, x_hi) = loaded.unwrap_or((0, 0, 0, 0, 0, 0, 0, 0));
@@ -2807,6 +3000,9 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                 };
                 let mut pc = cpu.target(entry);
                 let exit = loop {
+                    if fast {
+                        pc = spin(&mut cpu, index.as_ptr(), decoded.as_ptr(), text_len, pc);
+                    }
                     if pc >= text_len {
                         if let Some(e) = cpu.err.take() {
                             break e;
@@ -2828,14 +3024,14 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
                         index[pc as usize] = match form_at(pc) {
                             Some(d) => {
                                 decoded.push(refine(d, pc + d.len as u32, &form_at));
-                                decoded.len() as u32 - 1
+                                ((decoded.len() - 1) * core::mem::size_of::<D>()) as u32
                             }
-                            None => 1,
+                            None => core::mem::size_of::<D>() as u32,
                         };
                         continue;
                     }
                     cpu.left -= 1;
-                    let d = unsafe { &*decoded.as_ptr().add(known as usize) };
+                    let d = unsafe { &*decoded.as_ptr().byte_add(known as usize) };
                     seen(x_lo.wrapping_add(pc as u64), d.kind, unsafe { rd32(code.add(pc as usize), &mut 0usize) });
                     if d.kind == K_RR_JCC || d.kind == K_RI_JCC {
                         let jump = pc.wrapping_add(d.len as u32);

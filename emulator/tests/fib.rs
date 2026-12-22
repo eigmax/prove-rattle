@@ -148,3 +148,20 @@ fn instruction_count_agrees_with_the_processor() {
         std::fs::remove_file(&path).unwrap();
     }
 }
+
+/// `run` skips the observer in its inner loop, and `run_observed` takes every instruction
+/// through the outer one. Both must do the same, and the observer must see each instruction.
+#[test]
+fn an_observed_run_is_the_same_run() {
+    for (build, program) in BUILDS {
+        for input in ["3000\n", "nope\n"] {
+            let plain = run(program, input.as_bytes(), u64::MAX);
+            let mut seen = 0u64;
+            let observed = x86emu::run_observed(program, input.as_bytes(), u64::MAX, |_, _, _| seen += 1);
+            assert_eq!(observed.exit, plain.exit, "{build}, input = {input:?}");
+            assert_eq!(observed.stdout, plain.stdout, "{build}, input = {input:?}");
+            assert_eq!(observed.insns, plain.insns, "{build}, input = {input:?}");
+            assert_eq!(seen, plain.insns, "{build}, input = {input:?}");
+        }
+    }
+}

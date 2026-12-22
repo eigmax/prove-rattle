@@ -20,3 +20,39 @@ every pass (-O3),o3,1000,2642,927477
 every pass (-O3),o3,10000,20673,4025674
 every pass (-O3),o3,100000,200689,34941727
 every pass (-O3),o3,1000000,2000711,344094687
+32-bit pc and countdown,baseline,0,94320,13237547
+32-bit pc and countdown,baseline,100000,5297047,585754090
+32-bit pc and countdown,dev,0,402,504372
+32-bit pc and countdown,dev,100000,601025,56377733
+32-bit pc and countdown,o3,0,324,477922
+32-bit pc and countdown,o3,100000,200689,27076134
+one memory range check,baseline,0,94320,12689958
+one memory range check,baseline,100000,5297047,553191581
+one memory range check,dev,0,402,502517
+one memory range check,dev,100000,601025,56375737
+one memory range check,o3,0,324,476191
+one memory range check,o3,100000,200689,27248625
+code is read-only,baseline,0,94320,13163902
+code is read-only,baseline,100000,5297047,585581526
+code is read-only,dev,0,402,477226
+code is read-only,dev,100000,601025,59453347
+code is read-only,o3,0,324,451217
+code is read-only,o3,100000,200689,27873396
+pending flags,baseline,0,94320,13398951
+pending flags,baseline,100000,5297047,590822772
+pending flags,dev,0,402,478586
+pending flags,dev,100000,601025,60558959
+pending flags,o3,0,324,452401
+pending flags,o3,100000,200689,27652149
+"register forms, dropped flags, cmp with jcc",baseline,0,94320,13916169
+"register forms, dropped flags, cmp with jcc",baseline,100000,5297047,551128148
+"register forms, dropped flags, cmp with jcc",dev,0,402,533482
+"register forms, dropped flags, cmp with jcc",dev,100000,601025,45403678
+"register forms, dropped flags, cmp with jcc",o3,0,324,494954
+"register forms, dropped flags, cmp with jcc",o3,100000,200689,18193097
+one function per form,baseline,0,94320,12405364
+one function per form,baseline,100000,5297047,442668493
+one function per form,dev,0,402,569658
+one function per form,dev,100000,601025,39736198
+one function per form,o3,0,324,519338
+one function per form,o3,100000,200689,9491222

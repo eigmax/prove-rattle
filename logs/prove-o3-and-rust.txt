@@ -1,0 +1,23 @@
+# The result lines of the proofs of the O3 build (fib-o3), of the baseline build (fib) and of the Rust
+# guest (rust) with the final emulator. First the one-GPU round, in order, then the CPU proofs.
+# DATA,n,x86 instructions,cycles,exit status,executor s,kind,prove s,verify s,proof bytes
+r1-fib-o3-n10-compressed rc=0 DATA,10,406,488492,0,0.12,compressed,15.1,0.04,270590
+r2-fib-o3-n10-compressed rc=0 DATA,10,406,488492,0,0.13,compressed,3.8,0.04,270590
+r3-fib-o3-n10000-compressed rc=0 DATA,10000,20673,1342071,0,0.13,compressed,3.0,0.03,270608
+r4-fib-o3-n100000-compressed rc=0 DATA,100000,200689,7686695,0,0.15,compressed,2.0,0.04,270607
+r5-fib-o3-n1000000-compressed rc=0 DATA,1000000,2000711,71140274,0,0.24,compressed,4.1,0.03,270608
+r6-rust-n10-compressed rc=0 DATA,10,0,4409,0,0.11,compressed,1.2,0.04,270518
+r7-rust-n10-compressed rc=0 DATA,10,0,4409,0,0.09,compressed,1.0,0.04,270518
+r8-rust-n1000000-compressed rc=0 DATA,1000000,0,10008549,0,0.10,compressed,1.6,0.04,270536
+r9-fib-n100000-compressed rc=0 DATA,100000,5297047,392890662,0,1.07,compressed,15.8,0.04,270607
+r10-fib-o3-n10-compressed rc=0 DATA,10,406,488492,0,0.13,compressed,1.4,0.04,270590
+r11-fib-o3-n10000-compressed rc=0 DATA,10000,20673,1342071,0,0.16,compressed,1.4,0.04,270608
+r12-fib-o3-n100000-compressed rc=0 DATA,100000,200689,7686695,0,0.15,compressed,1.9,0.04,270607
+r13-fib-o3-n1000000-compressed rc=0 DATA,1000000,2000711,71140274,0,0.25,compressed,4.0,0.04,270608
+r14-rust-n10-compressed rc=0 DATA,10,0,4409,0,0.08,compressed,1.1,0.04,270518
+r15-rust-n1000000-compressed rc=0 DATA,1000000,0,10008549,0,0.10,compressed,1.3,0.04,270536
+r16-fib-o3-n10-core rc=0 DATA,10,406,488492,0,0.14,core,1.4,0.50,4548800
+r17-rust-n10-core rc=0 DATA,10,0,4409,0,0.09,core,1.1,0.40,2933570
+cpu o3 rc=0 DATA,10,406,488492,0,0.19,core,40.0,0.29,5958082
+cpu rust rc=0 DATA,10,0,4409,0,0.16,core,14.4,0.14,1698832
+cpu o3c rc=0 DATA,10,406,488492,0,0.25,compressed,298.6,0.02,270590

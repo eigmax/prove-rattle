@@ -32,3 +32,23 @@ fib,10,16214023,gpu,compressed,6,2.3,0.04,270590,
 fib,1000,24137143,gpu,compressed,4,2.6,0.04,270606,
 fib,10000,93604495,gpu,compressed,4,5.3,0.04,270608,
 fib,100000,787700680,gpu,compressed,4,31.6,0.04,270607,
+fib-o3,10,488492,gpu,compressed,1,15.1,0.04,270590,first proof after the prover started
+fib-o3,10,488492,gpu,compressed,2,3.8,0.04,270590,
+fib-o3,10000,1342071,gpu,compressed,1,3.0,0.03,270608,
+fib-o3,100000,7686695,gpu,compressed,1,2.0,0.04,270607,
+fib-o3,1000000,71140274,gpu,compressed,1,4.1,0.03,270608,
+rust-fib,10,4409,gpu,compressed,1,1.2,0.04,270518,
+rust-fib,10,4409,gpu,compressed,2,1.0,0.04,270518,
+rust-fib,1000000,10008549,gpu,compressed,1,1.6,0.04,270536,
+fib-baseline,100000,392890662,gpu,compressed,1,15.8,0.04,270607,
+fib-o3,10,488492,gpu,compressed,3,1.4,0.04,270590,
+fib-o3,10000,1342071,gpu,compressed,2,1.4,0.04,270608,
+fib-o3,100000,7686695,gpu,compressed,2,1.9,0.04,270607,
+fib-o3,1000000,71140274,gpu,compressed,2,4.0,0.04,270608,
+rust-fib,10,4409,gpu,compressed,3,1.1,0.04,270518,
+rust-fib,1000000,10008549,gpu,compressed,2,1.3,0.04,270536,
+fib-o3,10,488492,gpu,core,1,1.4,0.50,4548800,
+rust-fib,10,4409,gpu,core,1,1.1,0.40,2933570,
+fib-o3,10,488492,cpu,core,1,40.0,0.29,5958082,default options
+rust-fib,10,4409,cpu,core,1,14.4,0.14,1698832,default options
+fib-o3,10,488492,cpu,compressed,1,298.6,0.02,270590,default options

@@ -39,8 +39,8 @@
 <circle cx="450.0" cy="271.1" r="4" fill="#2e8b57"/>
 <circle cx="570.0" cy="224.1" r="4" fill="#2e8b57"/>
 <circle cx="690.0" cy="175.7" r="4" fill="#2e8b57"/>
-<circle cx="520" cy="350" r="4" fill="#2e8b57"/>
-<text x="530" y="354" fill="#222">Rust for the zkVM</text>
+<circle cx="465" cy="350" r="4" fill="#2e8b57"/>
+<text x="475" y="354" fill="#222">Rust for the zkVM</text>
 <polyline points="90.0,239.4 210.0,233.7 330.0,231.9 450.0,218.1 570.0,181.3 690.0,134.3" fill="none" stroke="#1f6fb2" stroke-width="1.5"/>
 <circle cx="90.0" cy="239.4" r="4" fill="#1f6fb2"/>
 <circle cx="210.0" cy="233.7" r="4" fill="#1f6fb2"/>
@@ -48,8 +48,8 @@
 <circle cx="450.0" cy="218.1" r="4" fill="#1f6fb2"/>
 <circle cx="570.0" cy="181.3" r="4" fill="#1f6fb2"/>
 <circle cx="690.0" cy="134.3" r="4" fill="#1f6fb2"/>
-<circle cx="520" cy="332" r="4" fill="#1f6fb2"/>
-<text x="530" y="336" fill="#222">Rattle O3, emulator now</text>
+<circle cx="465" cy="332" r="4" fill="#1f6fb2"/>
+<text x="475" y="336" fill="#222">Rattle O3, emulator now</text>
 <polyline points="90.0,238.4 210.0,234.4 330.0,225.9 450.0,194.9 570.0,149.3 690.0,101.1" fill="none" stroke="#e08a00" stroke-width="1.5"/>
 <circle cx="90.0" cy="238.4" r="4" fill="#e08a00"/>
 <circle cx="210.0" cy="234.4" r="4" fill="#e08a00"/>
@@ -57,8 +57,8 @@
 <circle cx="450.0" cy="194.9" r="4" fill="#e08a00"/>
 <circle cx="570.0" cy="149.3" r="4" fill="#e08a00"/>
 <circle cx="690.0" cy="101.1" r="4" fill="#e08a00"/>
-<circle cx="520" cy="314" r="4" fill="#e08a00"/>
-<text x="530" y="318" fill="#222">Rattle O3, first emulator</text>
+<circle cx="465" cy="314" r="4" fill="#e08a00"/>
+<text x="475" y="318" fill="#222">Rattle O3, first emulator</text>
 <polyline points="90.0,165.5 210.0,164.3 330.0,157.1 450.0,128.5 570.0,83.6 690.0,35.4" fill="none" stroke="#c0392b" stroke-width="1.5"/>
 <circle cx="90.0" cy="165.5" r="4" fill="#c0392b"/>
 <circle cx="210.0" cy="164.3" r="4" fill="#c0392b"/>
@@ -66,6 +66,6 @@
 <circle cx="450.0" cy="128.5" r="4" fill="#c0392b"/>
 <circle cx="570.0" cy="83.6" r="4" fill="#c0392b"/>
 <circle cx="690.0" cy="35.4" r="4" fill="#c0392b"/>
-<circle cx="520" cy="296" r="4" fill="#c0392b"/>
-<text x="530" y="300" fill="#222">Rattle baseline, first emulator</text>
+<circle cx="465" cy="296" r="4" fill="#c0392b"/>
+<text x="475" y="300" fill="#222">Rattle baseline, first emulator</text>
 </svg>

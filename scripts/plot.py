@@ -47,7 +47,7 @@ def save(name, parts):
     print("wrote", os.path.relpath(path, ROOT))
 
 
-def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), connect=False):
+def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), connect=False, legend=170):
     """series: (label, colour, [(x, y, point label)]). lines: (colour, a, b) for y = a + b x."""
     tx = (lambda v: math.log10(v)) if log else (lambda v: v)
     points = [p for _, _, ps in series for p in ps]
@@ -76,11 +76,13 @@ def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), 
             parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
         for x, y, text in ps:
             parts.append(f'<circle cx="{px(x):.1f}" cy="{py(y):.1f}" r="4" fill="{colour}"/>')
-            if text:
+            if text and px(x) > W - R - 8 * len(text):
+                parts.append(f'<text x="{px(x) - 8:.1f}" y="{py(y) - 8:.1f}" text-anchor="end" fill="{INK}" font-size="11">{text}</text>')
+            elif text:
                 parts.append(f'<text x="{px(x) + 7:.1f}" y="{py(y) + 14:.1f}" fill="{INK}" font-size="11">{text}</text>')
         if label:
-            parts.append(f'<circle cx="{W - R - 170}" cy="{H - B - 20 - 18 * i}" r="4" fill="{colour}"/>')
-            parts.append(f'<text x="{W - R - 160}" y="{H - B - 16 - 18 * i}" fill="{INK}">{label}</text>')
+            parts.append(f'<circle cx="{W - R - legend}" cy="{H - B - 20 - 18 * i}" r="4" fill="{colour}"/>')
+            parts.append(f'<text x="{W - R - legend + 10}" y="{H - B - 16 - 18 * i}" fill="{INK}">{label}</text>')
     for i, note in enumerate(notes):
         parts.append(f'<text x="{L + 12}" y="{T + 20 + 18 * i}" fill="{INK}">{note}</text>')
     save(name, parts)
@@ -196,6 +198,7 @@ def main():
         ],
         log=True,
         connect=True,
+        legend=225,
     )
 
     proofs = rows("proofs.csv")

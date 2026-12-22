@@ -23,7 +23,7 @@ PARTS = [
     ("decoding, at the first visit of an address", r"^(predecode|rd32|push_mut|grow|reserve)"),
     ("general decoder (rare forms) and system calls", r"^(step|two_byte|vex|syscall|sys_|iov|map|refill_code|modrm)"),
 ]
-REST = "loading the executable, SHA-256, commit, start and end of the guest"
+REST = "loading, hashing and commit: the executable, SHA-256, the start and end of the guest"
 
 
 def part(function):

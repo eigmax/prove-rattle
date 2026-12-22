@@ -34,6 +34,6 @@
 <circle cx="498.6" cy="155.1" r="4" fill="#1f6fb2"/>
 <text x="505.6" y="169.1" fill="#222" font-size="11">n = 100000</text>
 <circle cx="647.5" cy="42.7" r="4" fill="#1f6fb2"/>
-<text x="654.5" y="56.7" fill="#222" font-size="11">n = 1000000</text>
+<text x="639.5" y="34.7" text-anchor="end" fill="#222" font-size="11">n = 1000000</text>
 <text x="102" y="50" fill="#222">fit: cycles = 2.11 M + 148.3 × instructions</text>
 </svg>

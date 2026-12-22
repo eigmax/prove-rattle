@@ -401,3 +401,34 @@ python3 scripts/profile.py        # the tables, and docs/figures/emulator-cost.s
 The first command needs the guest built with line tables, which the environment variable asks
 for; its output for n = 0 and n = 100,000 is [data/profile-guest.csv](../data/profile-guest.csv), and
 the second command's is [data/profile-x86.csv](../data/profile-x86.csv).
+
+## The dev and O3 builds, and the Rust guest
+
+`rattle/fib/fib-dev` and `rattle/fib/fib-o3` come from the full compiler (`build/rattle` after
+the bootstrap), which compiles the program and the library from source:
+
+```sh
+rattle/build-fib-optimized.sh ~/src/rattle-checkout ~/src/rattle-checkout/rattle/build/rattle /tmp/out o3    # or dev
+sha256sum /tmp/out/fib rattle/fib/fib-o3
+cargo run --release -p prove-rattle -- --elf rattle/fib/fib-o3 --n 100000
+```
+
+```
+x86 instructions    200689
+zkVM cycles         7686695  (38.3 per x86 instruction)
+```
+
+The same program in Rust, compiled for the zkVM with no emulator, is `rust-fib`:
+
+```sh
+cargo run --release -p prove-rattle --bin rust-fib -- --n 100000
+ZKM_PROVER=cpu cargo run --release -p prove-rattle --bin rust-fib -- --n 10 --prove core
+```
+
+```
+zkVM cycles         1008320
+```
+
+The cycles of every step of the emulator's changes are in [data/steps.csv](../data/steps.csv) and
+the result lines of the proofs in [logs/prove-o3-and-rust.txt](../logs/prove-o3-and-rust.txt);
+`python3 scripts/tables.py` prints the tables of the README from the data.

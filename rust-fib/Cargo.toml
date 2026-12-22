@@ -1,0 +1,14 @@
+[package]
+name = "rust-fib-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+zkm-zkvm = { git = "https://github.com/ProjectZKM/Ziren", rev = "2cfde11b5647eaa7120fdfa39a99ba5d5a80122f" }
+
+
+[profile.release]
+opt-level = 3

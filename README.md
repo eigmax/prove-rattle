@@ -102,7 +102,7 @@ Proving time and proof size:
 | 10 | 16.2 M | 170 s | 461.6 s | 4.6 s | 2.1 s | 8.8 MB | 270.6 kB |
 | 100 | 17.2 M |  |  |  | 2.2 s |  | 270.6 kB |
 | 1,000 | 24.1 M | 209.1 s |  | 2.8 s | 2.6 s | 11.6 MB | 270.6 kB |
-| 10,000 | 93.6 M | 559.9 s |  | 5.8 s | 5 s | 34.0 MB | 270.6 kB |
+| 10,000 | 93.6 M | 559.9 s | 1022.2 s | 5.8 s | 5 s | 34.0 MB | 270.6 kB |
 | 100,000 | 787.7 M |  |  | 32.7 s | 31.1 s | 251.5 MB | 270.6 kB |
 | 1,000,000 | 7,728.5 M |  |  |  | 293.2 s |  | 270.6 kB |
 
@@ -154,10 +154,38 @@ and [data/profile-x86.csv](data/profile-x86.csv).
 
 No Groth16 or PLONK wrap was made (it needs a circuit download of about 14 GB); `--prove groth16` is how to make one.
 
+## Cost reductions
+
+Each row is one change, measured in the Ziren executor. The loop columns are the difference
+between n = 100,000 and n = 0.
+
+| step | x86 instructions, n = 0 | x86 instructions per iteration | x86 instructions, n = 100,000 | Ziren cycles, n = 100,000 | cycles per x86 instruction in the loop | cycles, n = 0 |
+|---|---|---|---|---|---|---|
+| baseline generator | 94,320 | 52.0 | 5,297,047 | 787,700,680 | 148.3 | 16.09 M |
+| dev generator | 402 | 6.0 | 601,025 | 79,284,186 | 131.2 | 0.49 M |
+| every pass (-O3) | 324 | 2.0 | 200,689 | 34,941,727 | 172.0 | 0.49 M |
+
+**Code generator.** `rattle/fib/fib` is the output of the baseline generator, which keeps every
+value on the stack: 52 instructions per iteration. The full compiler's default (dev) generator
+allocates registers and inlines, and writes 6 instructions per iteration; with every pass (`-O3`)
+the loop is unrolled to 2 per iteration. Start-up falls from 94,320 instructions to 324, since
+these builds leave out the runtime's start-up tables. Both executables are checked in
+(`rattle/fib/fib-dev`, `rattle/fib/fib-o3`, built by
+[rattle/build-fib-optimized.sh](rattle/build-fib-optimized.sh); two builds of each gave the same
+bytes). They needed five more instructions in the emulator: `vxorps`/`vpxor`, `vpshufd`,
+`vmovsd` and `mulx`.
+
+All three builds are `--unproved`: the compiler checked no contract of the program or of the
+library. A proved build needs the library's proofs checked first, which this repository does not
+do. What is checked here is that the emulator agrees with the processor on each of the three
+executables: the same output and exit status, and an instruction count that differs from the
+single-stepped processor's by the same start-up amount for every input
+([emulator/tests/fib.rs](emulator/tests/fib.rs)).
+
 ## Limits
 
-- Only executables of the Rattle **baseline** backend were run. The dev and O3 backends use more
-  instructions (AVX2 among them) than the emulator implements.
+- Of the dev and O3 generators' output only the Fibonacci program was run. Other programs may use
+  instructions (AVX2 among them) that the emulator does not implement.
 - One thread, no signals, no files other than standard input, output and error, no SIMD beyond the
   scalar SSE2 and the few AVX forms that the runtime uses.
 - System calls: `read`, `write`, `readv`, `writev`, `preadv2`, `pwritev2`, `mmap` (anonymous),

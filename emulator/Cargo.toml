@@ -7,3 +7,6 @@ description = "A user-mode x86-64 Linux interpreter for executables of the Rattl
 
 [dependencies]
 libm = { version = "0.2", default-features = false }
+
+[target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.dev-dependencies]
+libc = "0.2"

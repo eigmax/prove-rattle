@@ -38,6 +38,16 @@ def main():
     a, b = fit([float(r["x86_instructions"]) for r in fib], [float(r["zkvm_cycles"]) for r in fib])
     print(f"fit: cycles = {a:,.0f} + {b:.1f} x instructions\n")
 
+    print("### cost reductions\n")
+    steps = rows("steps.csv")
+    names = list(dict.fromkeys(r["step"] for r in steps))
+    lines = []
+    for name in names:
+        at = {int(r["n"]): (int(r["x86_instructions"]), int(r["zkvm_cycles"])) for r in steps if r["step"] == name}
+        (i0, c0), (i1, c1) = at[0], at[100000]
+        lines.append((name, f"{i0:,}", f"{(i1 - i0) / 100000:.1f}", f"{i1:,}", f"{c1:,}", f"{(c1 - c0) / (i1 - i0):.1f}", f"{c0 / 1e6:.2f} M"))
+    table(["step", "x86 instructions, n = 0", "x86 instructions per iteration", "x86 instructions, n = 100,000", "Ziren cycles, n = 100,000", "cycles per x86 instruction in the loop", "cycles, n = 0"], lines)
+
     print("### programs\n")
     table(
         ["program", "built by", "x86 instructions", "Ziren cycles", "cycles per x86 instruction"],

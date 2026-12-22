@@ -1,0 +1,22 @@
+step,build,n,x86_instructions,zkvm_cycles
+baseline generator,baseline,0,94320,16087023
+baseline generator,baseline,10,95141,16214023
+baseline generator,baseline,100,101626,17179494
+baseline generator,baseline,1000,148539,24137143
+baseline generator,baseline,10000,616934,93604495
+baseline generator,baseline,100000,5297047,787700680
+baseline generator,baseline,1000000,52097348,7728545026
+dev generator,dev,0,402,492073
+dev generator,dev,10,519,508850
+dev generator,dev,100,1532,650587
+dev generator,dev,1000,6937,1359032
+dev generator,dev,10000,61020,8453949
+dev generator,dev,100000,601025,79284186
+dev generator,dev,1000000,6001082,787592124
+every pass (-O3),o3,0,324,485597
+every pass (-O3),o3,10,406,512596
+every pass (-O3),o3,100,832,618513
+every pass (-O3),o3,1000,2642,927477
+every pass (-O3),o3,10000,20673,4025674
+every pass (-O3),o3,100000,200689,34941727
+every pass (-O3),o3,1000000,2000711,344094687

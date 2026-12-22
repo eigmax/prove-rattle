@@ -1337,6 +1337,60 @@ impl<'a> Cpu<'a> {
                 }
                 self.r[reg] = r;
             }
+            (1, 0, 0x57) | (1, 1, 0x57) | (1, 1, 0xEF) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let mut t = [0u64; 4];
+                for (i, x) in t.iter_mut().enumerate().take(n) {
+                    let b = if isreg { self.v[rm][i] } else { self.mem.read(addr.wrapping_add(8 * i as u64), 8)? };
+                    *x = self.v[vvvv][i] ^ b;
+                }
+                self.v[reg] = t;
+            }
+            (1, 1, 0x70) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 1) };
+                let order = unsafe { *p.add(pos) };
+                pos += 1;
+                let mut t = [0u64; 4];
+                for lane in 0..n / 2 {
+                    let mut src = [0u64; 2];
+                    for (i, x) in src.iter_mut().enumerate() {
+                        let at = 2 * lane + i;
+                        *x = if isreg { self.v[rm][at] } else { self.mem.read(addr.wrapping_add(8 * at as u64), 8)? };
+                    }
+                    for i in 0..4 {
+                        let pick = ((order >> (2 * i)) & 3) as usize;
+                        let word = (src[pick / 2] >> (32 * (pick % 2))) & 0xFFFF_FFFF;
+                        t[2 * lane + i / 2] |= word << (32 * (i % 2));
+                    }
+                }
+                self.v[reg] = t;
+            }
+            (1, 3, 0x10) | (1, 3, 0x11) => {
+                let (isreg, reg, _, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                if isreg {
+                    return Err(bad);
+                }
+                if op == 0x10 {
+                    self.v[reg] = [self.mem.read(addr, 8)?, 0, 0, 0];
+                } else {
+                    self.mem.write(addr, 8, self.v[reg][0])?;
+                }
+            }
+            (2, 3, 0xF6) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let w = if rex & 8 != 0 { 8 } else { 4 };
+                let a = self.getr(2, w);
+                let b = self.rm_get(isreg, rm, addr, w)?;
+                let (lo, hi) = if w == 8 {
+                    let wide = (a as u128) * (b as u128);
+                    (wide as u64, (wide >> 64) as u64)
+                } else {
+                    let wide = a * b;
+                    (wide & 0xFFFF_FFFF, wide >> 32)
+                };
+                self.setr(vvvv, w, lo);
+                self.setr(reg, w, hi);
+            }
             (2, 1, 0x59) => {
                 let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
                 let b = self.xm_get(isreg, rm, addr, 8)?;

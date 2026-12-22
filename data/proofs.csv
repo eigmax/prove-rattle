@@ -4,6 +4,7 @@ fib,10,16214023,cpu,compressed,1,461.6,0.02,270590,default options
 fib,10,16214023,cpu,compressed,2,489.9,0.08,270590,one shard at a time under a 64 GB cap
 fib,1000,24137143,cpu,core,1,209.1,0.73,20301132,default options
 fib,10000,93604495,cpu,core,1,559.9,1.21,44069174,default options
+fib,10000,93604495,cpu,compressed,1,1022.2,0.02,270608,default options
 hello,,27310900,cpu,core,1,459.9,,,one shard at a time under a 64 GB cap; earlier guest that committed a hash of the output
 fib,10,16214023,gpu,compressed,1,17.5,0.04,270590,first proof after the prover started
 fib,10,16214023,gpu,compressed,2,5.2,0.04,270590,

@@ -75,21 +75,19 @@ struct Region {
 struct Mem {
     regions: Vec<Region>,
     last: usize,
-    slots: [(u64, u64, *mut u8); 2],
+    /// The first region, which is the only one: its base, its length and its bytes.
+    base: u64,
+    len: u32,
+    data: *mut u8,
 }
 
 impl Mem {
+    /// Where the `len` bytes at `addr` are, for `len` up to 8.
     #[inline(always)]
     fn ptr(&mut self, addr: u64, len: usize) -> R<*mut u8> {
-        let (base, n, p) = self.slots[0];
-        let off = addr.wrapping_sub(base);
-        if off < n && n - off >= len as u64 {
-            return Ok(unsafe { p.add(off as usize) });
-        }
-        let (base, n, p) = self.slots[1];
-        let off = addr.wrapping_sub(base);
-        if off < n && n - off >= len as u64 {
-            return Ok(unsafe { p.add(off as usize) });
+        let off = addr.wrapping_sub(self.base);
+        if off >> 32 == 0 && off as u32 <= self.len - len as u32 {
+            return Ok(unsafe { self.data.add(off as u32 as usize) });
         }
         self.ptr_slow(addr, len)
     }
@@ -97,10 +95,7 @@ impl Mem {
     #[inline(never)]
     fn ptr_slow(&mut self, addr: u64, len: usize) -> R<*mut u8> {
         let (i, o) = self.locate_slow(addr, len)?;
-        let r = &mut self.regions[i];
-        self.slots[1] = self.slots[0];
-        self.slots[0] = (r.base, r.len, r.data.as_mut_ptr());
-        Ok(unsafe { r.data.as_mut_ptr().add(o) })
+        Ok(unsafe { self.regions[i].data.as_mut_ptr().add(o) })
     }
 
     fn locate(&mut self, addr: u64, len: usize) -> R<(usize, usize)> {
@@ -160,6 +155,11 @@ impl Mem {
 
     fn add(&mut self, base: u64, len: u64) {
         self.regions.push(Region { base, len, data: fresh(len as usize + SLACK) });
+        if self.regions.len() == 1 {
+            self.base = base;
+            self.len = len as u32;
+            self.data = self.regions[0].data.as_mut_ptr();
+        }
     }
 }
 
@@ -2125,7 +2125,7 @@ pub fn run(elf: &[u8], input: &[u8], limit: u64) -> Outcome {
 /// decoded form (0 when the general decoder runs it) and its first four bytes (0 outside the
 /// image).
 pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u64, u8, u32)) -> Outcome {
-    let mut mem = Mem { regions: Vec::new(), last: 0, slots: [(0, 0, core::ptr::null_mut()); 2] };
+    let mut mem = Mem { regions: Vec::new(), last: 0, base: 0, len: 8, data: core::ptr::null_mut() };
     let loaded = load(elf, &mut mem);
     let (entry, lo, hi, hi_file, phdr, phnum) = loaded.unwrap_or((0, 0, 0, 0, 0, 0));
     let stack_top = lo + ARENA - 4 * 4096;

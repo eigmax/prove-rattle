@@ -47,6 +47,12 @@ pub struct Outcome {
 
 type R<T> = Result<T, Exit>;
 
+/// The values of `Cpu::pending`.
+const EXACT: u8 = 0;
+const ADDED: u8 = 1;
+const SUBTRACTED: u8 = 2;
+const BITWISE: u8 = 3;
+
 const STACK_SIZE: u64 = 1 << 20;
 /// One block holds the image, the mappings and the stack, so that an address needs one range check.
 const ARENA: u64 = 1 << 29;
@@ -187,6 +193,13 @@ struct Cpu<'a> {
     sf: bool,
     of: bool,
     pf_src: u8,
+    /// Not `EXACT`: the five flags above are stale, and are those of the operation `pending` on
+    /// `fa` and `fb`, both `fw` bytes wide, whose result is `fr`.
+    pending: u8,
+    fw: u8,
+    fa: u64,
+    fb: u64,
+    fr: u64,
     v: [[u64; 4]; 16],
     mem: Mem,
     code_ptr: *const u8,
@@ -372,6 +385,57 @@ impl<'a> Cpu<'a> {
         }
     }
 
+    /// Does what `alu` does for an operation that takes no carry (`k` is not 2 or 3), and leaves
+    /// the flags pending.
+    #[inline(always)]
+    fn alu_later(&mut self, k: u8, a: u64, b: u64, w: usize) -> u64 {
+        let m = mask(w);
+        let a = a & m;
+        let b = b & m;
+        let (r, pending) = match k {
+            0 => (a.wrapping_add(b) & m, ADDED),
+            5 | 7 => (a.wrapping_sub(b) & m, SUBTRACTED),
+            1 => (a | b, BITWISE),
+            4 => (a & b, BITWISE),
+            _ => (a ^ b, BITWISE),
+        };
+        self.pending = pending;
+        self.fw = w as u8;
+        self.fa = a;
+        self.fb = b;
+        self.fr = r;
+        r
+    }
+
+    /// `alu` for a decoded form.
+    #[inline(always)]
+    fn alu_form(&mut self, k: u8, a: u64, b: u64, w: usize) -> u64 {
+        if k == 2 || k == 3 {
+            self.settle();
+            self.alu(k, a, b, w)
+        } else {
+            self.alu_later(k, a, b, w)
+        }
+    }
+
+    /// Computes the flags of a pending operation. Everything that reads a flag field, or writes
+    /// only some of them, comes after this.
+    #[inline(never)]
+    fn settle(&mut self) {
+        let (pending, w, a, b, r) = (self.pending, self.fw as usize, self.fa, self.fb, self.fr);
+        self.pending = EXACT;
+        match pending {
+            EXACT => {}
+            ADDED => {
+                self.cf = r < a;
+                self.of = neg((a ^ r) & (b ^ r), w);
+                self.szp(r, w);
+            }
+            SUBTRACTED => self.flags_sub(a, b, 0, r, w),
+            _ => self.flags_logic(r, w),
+        }
+    }
+
     /// The flags of `a + b + c`, whose sum before truncation to `w` bytes is `r0`.
     #[inline(always)]
     fn flags_add(&mut self, a: u64, b: u64, c: u64, r0: u64, w: usize) {
@@ -398,8 +462,32 @@ impl<'a> Cpu<'a> {
         self.szp(r, w);
     }
 
+    /// Whether condition `c` holds. After a comparison or a test most conditions follow from the
+    /// operands, without the flags.
     #[inline(always)]
-    fn cond(&self, c: u8) -> bool {
+    fn cond(&mut self, c: u8) -> bool {
+        let test = (c >> 1) & 7;
+        let (w, a, b, r) = (self.fw as usize, self.fa, self.fb, self.fr);
+        let holds = match (self.pending, test) {
+            (SUBTRACTED, 1) => a < b,
+            (SUBTRACTED, 2) => a == b,
+            (SUBTRACTED, 3) => a <= b,
+            (SUBTRACTED, 6) => (sx(a, w) as i64) < (sx(b, w) as i64),
+            (SUBTRACTED, 7) => (sx(a, w) as i64) <= (sx(b, w) as i64),
+            (BITWISE, 0) | (BITWISE, 1) => false,
+            (BITWISE, 2) | (BITWISE, 3) => r == 0,
+            (BITWISE, 4) | (BITWISE, 6) => neg(r, w),
+            (BITWISE, 7) => r == 0 || neg(r, w),
+            _ => {
+                self.settle();
+                return self.cond_exact(c);
+            }
+        };
+        holds ^ (c & 1 == 1)
+    }
+
+    #[inline(always)]
+    fn cond_exact(&self, c: u8) -> bool {
         let r = match (c >> 1) & 7 {
             0 => self.of,
             1 => self.cf,
@@ -533,6 +621,7 @@ impl<'a> Cpu<'a> {
 
     #[inline(always)]
     fn step(&mut self) -> R<()> {
+        self.settle();
         let mut off = self.rip.wrapping_sub(self.code_base);
         if off >= self.code_len {
             self.refill_code()?;
@@ -1977,7 +2066,7 @@ impl<'a> Cpu<'a> {
             K_ALU_RM_R => {
                 let a = self.dget(d, w)?;
                 let b = self.getr(reg, w);
-                let r = self.alu(d.k, a, b, w);
+                let r = self.alu_form(d.k, a, b, w);
                 if d.k != 7 {
                     self.dset(d, w, r)?;
                 }
@@ -1985,14 +2074,14 @@ impl<'a> Cpu<'a> {
             K_ALU_R_RM => {
                 let b = self.dget(d, w)?;
                 let a = self.getr(reg, w);
-                let r = self.alu(d.k, a, b, w);
+                let r = self.alu_form(d.k, a, b, w);
                 if d.k != 7 {
                     self.setr(reg, w, r);
                 }
             }
             K_ALU_IMM => {
                 let a = self.dget(d, w)?;
-                let r = self.alu(d.k, a, d.imm, w);
+                let r = self.alu_form(d.k, a, d.imm, w);
                 if d.k != 7 {
                     self.dset(d, w, r)?;
                 }
@@ -2000,7 +2089,7 @@ impl<'a> Cpu<'a> {
             K_TEST => {
                 let a = self.dget(d, w)?;
                 let b = self.getr(reg, w);
-                self.alu(4, a, b, w);
+                self.alu_later(4, a, b, w);
             }
             K_MOV_RM_R => {
                 let v = self.getr(reg, w);
@@ -2023,6 +2112,7 @@ impl<'a> Cpu<'a> {
             K_SHIFT_IMM | K_SHIFT_CL => {
                 let count = if d.kind == K_SHIFT_IMM { d.imm as u8 } else { self.r[1] as u8 };
                 let a = self.dget(d, w)?;
+                self.settle();
                 let r = self.shift(d.k, a, count, w);
                 self.dset(d, w, r)?;
             }
@@ -2073,6 +2163,7 @@ impl<'a> Cpu<'a> {
                     a.overflowing_mul(b)
                 };
                 let o = o || sx(r as u64, w) as i64 != r;
+                self.settle();
                 self.cf = o;
                 self.of = o;
                 self.setr(reg, w, r as u64);
@@ -2171,6 +2262,11 @@ pub fn run_observed(elf: &[u8], input: &[u8], limit: u64, mut seen: impl FnMut(u
         sf: false,
         of: false,
         pf_src: 0,
+        pending: EXACT,
+        fw: 8,
+        fa: 0,
+        fb: 0,
+        fr: 0,
         v: [[0; 4]; 16],
         mem,
         code_ptr: core::ptr::null(),

@@ -49,6 +49,11 @@ fn main() {
     let path = std::env::temp_dir().join(format!("prove-rattle-guest-{}", std::process::id()));
     std::fs::write(&path, GUEST).expect("can't write the guest");
     let loader = addr2line::Loader::new(&path).expect("can't read the guest's line tables");
+    if let Ok(path) = std::env::var("PROFILE_ADDRESSES") {
+        let mut lines: Vec<String> = counts.iter().map(|(pc, count)| format!("{pc:08x},{count}")).collect();
+        lines.sort();
+        std::fs::write(path, lines.join("\n") + "\n").expect("can't write the addresses");
+    }
     let mut by_function: HashMap<(String, String), u64> = HashMap::new();
     for (pc, count) in counts {
         let mut names = Vec::new();

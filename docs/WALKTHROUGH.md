@@ -236,6 +236,11 @@ program is identified by its hash in the public values.
 
 ## 7. Execute in the Ziren executor
 
+> The figures in this section were measured with the first version of the emulator. With the
+> emulator as it is now, the same baseline executable runs 392.9 M cycles at n = 100,000
+> (73.3 per x86 instruction) and the O3 build 7.69 M (35.3 per instruction in the loop); see
+> [Cost reductions](../README.md#cost-reductions).
+
 ```sh
 cargo run --release -p prove-rattle -- --n 10
 ```
@@ -287,6 +292,11 @@ Fit: **cycles = 2.11 M + 148.3 × x86 instructions**. The fixed 2.1 M cycles are
 | C mix -O2 | gcc | 138,541 | 21,080,379 | 152.2 |
 
 ## 8. Prove and verify
+
+> The proving times in this section are for the first version of the emulator. With the
+> emulator as it is now, one GPU proves n = 100,000 in 15.8 s for the baseline build and 1.9 s
+> for the O3 build, and n = 1,000,000 of the O3 build in 4.0 s; see the
+> [README](../README.md#rattle-on-the-emulator-and-rust-for-the-zkvm).
 
 ### CPU
 

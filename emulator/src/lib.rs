@@ -1954,6 +1954,7 @@ const K_MOV_RR32: u8 = 31;
 const K_LEA64: u8 = 32;
 const K_RR_JCC: u8 = 33;
 const K_RI_JCC: u8 = 34;
+const K_INCDEC: u8 = 35;
 
 /// Whether the form sets all the flags and reads none.
 fn sets_flags(d: &D) -> bool {
@@ -1983,6 +1984,9 @@ fn narrowed(mut d: D, after: u32, form_at: &dyn Fn(u32) -> Option<D>) -> D {
     if d.kind == K_MOV_R_RM && d.isreg {
         (d.reg, d.rm) = (d.rm, d.reg);
         d.kind = K_MOV_RM_R;
+    }
+    if d.kind == K_INCDEC {
+        d.nf = matches!(next, Some(n) if sets_flags(&n));
     }
     if sets_flags(&d) {
         match next {
@@ -2077,6 +2081,13 @@ fn run_ri32<const K: u8, const NF: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
     if K != 7 {
         cpu.set_reg(d.rm, r as u32 as u64);
     }
+    pc.wrapping_add(d.len as u32)
+}
+
+/// `inc` or `dec` of a 64-bit register whose flags nothing reads.
+fn run_incdec64<const DEC: bool>(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let a = cpu.reg(d.rm);
+    cpu.set_reg(d.rm, if DEC { a.wrapping_sub(1) } else { a.wrapping_add(1) });
     pc.wrapping_add(d.len as u32)
 }
 
@@ -2217,6 +2228,13 @@ impl<'a> Cpu<'a> {
 /// What runs the form `d`.
 fn runner(d: &D) -> Run {
     match d.kind {
+        K_INCDEC if d.isreg && d.ww == 8 && d.nf => {
+            if d.k == 0 {
+                run_incdec64::<false>
+            } else {
+                run_incdec64::<true>
+            }
+        }
         K_ALU_RR64 => match (d.k & 7, d.nf) {
         (0, false) => run_rr64::<0, false>,
         (0, true) => run_rr64::<0, true>,
@@ -2549,7 +2567,7 @@ fn plain(k: u8, a: u64, b: u64) -> u64 {
 
 /// The name of a decoded form, as [`run_observed`] numbers them.
 pub fn form_name(kind: u8) -> &'static str {
-    const NAMES: [&str; 35] = [
+    const NAMES: [&str; 36] = [
         "general decoder",
         "alu r/m, r",
         "alu r, r/m",
@@ -2585,6 +2603,7 @@ pub fn form_name(kind: u8) -> &'static str {
         "lea r64",
         "cmp or test r, r with jcc",
         "cmp r, imm with jcc",
+        "inc or dec",
     ];
     NAMES.get(kind as usize).copied().unwrap_or("?")
 }
@@ -2782,9 +2801,20 @@ unsafe fn predecode(p: *const u8, rip: u64) -> Option<D> {
             d.kind = K_JMP;
             d.imm = imm!(1);
         }
+        0xFE => {
+            d.ww = 1;
+            modrm!();
+            d.k = d.reg & 7;
+            if d.k > 1 {
+                return None;
+            }
+            d.kind = K_INCDEC;
+        }
         0xFF => {
             modrm!();
-            d.kind = match d.reg & 7 {
+            d.k = d.reg & 7;
+            d.kind = match d.k {
+                0 | 1 => K_INCDEC,
                 2 => K_CALL_RM,
                 4 => K_JMP_RM,
                 _ => return None,
@@ -3035,6 +3065,19 @@ impl<'a> Cpu<'a> {
                 self.cf = o;
                 self.of = o;
                 self.setr(reg, w, r as u64);
+            }
+            K_INCDEC => {
+                let a = self.dget(d, w)?;
+                let r = if d.nf {
+                    (if d.k == 0 { a.wrapping_add(1) } else { a.wrapping_sub(1) }) & mask(w)
+                } else {
+                    self.settle();
+                    let carry = self.cf;
+                    let r = self.alu(if d.k == 0 { 0 } else { 5 }, a, 1, w);
+                    self.cf = carry;
+                    r
+                };
+                self.dset(d, w, r)?;
             }
             K_CALL_RM => {
                 let to = self.dget(d, 8)?;

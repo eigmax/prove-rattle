@@ -24,6 +24,10 @@ the emulator as it is now runs 7.7 M, and the same program written in Rust for t
 [Rattle on the emulator and Rust for the zkVM](#rattle-on-the-emulator-and-rust-for-the-zkvm) the
 comparison.
 
+Two more programs go the same way: a dot product whose contract the Rattle compiler checked
+before it wrote the executable ([A checked contract](#a-checked-contract)), and a transformer
+that generates text ([Transformer inference](#transformer-inference)).
+
 **Every step, with the command and its output, is in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).**
 All numbers are in [data/](data), the figures are drawn from them by
 [scripts/plot.py](scripts/plot.py), and trimmed logs of the runs are in [logs/](logs).
@@ -44,17 +48,18 @@ verification):
 The statement: *the emulator in this repository, given the executable with that hash and an input
 with that hash, ran it until it called `exit`, after that many instructions, with that status and
 that output.* The verifier needs the proof, these values, and the verifying key of the guest.
-With Ziren `2cfde11b5` the guest's verifying key is
-`0x007ed4286d149460be0701804c9dfb04fb942965fd097d3e9509ee4a1f9a9235`; it is the same for every
+With Ziren `2cfde11b5` and the emulator as it is now the guest's verifying key is
+`0x007ffede800f3ae3716f6a720b009b3034a0a3e68bd446f7f5adadb4e352b713`; it is the same for every
 x86-64 program, which the public values name by hash. It changes with every change of the
-emulator.
+emulator, so the proofs in [logs/](logs) that were made with an earlier emulator carry an earlier
+key.
 
 What it does **not** say:
 
-- It says nothing about the Rattle source. The checked-in executables were built with
+- It says nothing about the Rattle source. The Fibonacci executables were built with
   `--unproved` (the baseline one by the stage-1 compiler of the Rattle bootstrap, the other two
   by the full compiler): no contract was checked by the Rattle toolchain, and the program
-  declares none. Rattle's own theorem (a run of the
+  declares none. [A checked contract](#a-checked-contract) has a program for which one was. Rattle's own theorem (a run of the
   executable on its x86 and Linux model matches a run of the source's MIR) applies only to a
   build that ends in a verdict.
 - The emulator is new, unaudited code. It is trusted to behave as x86-64 and Linux do for the
@@ -330,23 +335,138 @@ which are not verified, so what the proof says about the source rests on trustin
 The Rattle proof says: *these x86-64 bytes ran on this input, exited with this status and wrote
 this output.* The bytes come from the Rattle compiler, whose code generators are proved against
 its model of x86 and Linux; that proof covers a build that checks its contracts and ends in a
-verdict, and these builds are `--unproved`, so here it covers nothing yet. The Rattle route also
+verdict, and the Fibonacci builds are `--unproved`, so for them it covers nothing (the dot
+product of [A checked contract](#a-checked-contract) is built with a verdict). The Rattle route also
 trusts the emulator in this repository, which is tested and not verified, and rustc for the
 emulator itself. Today the Rust route trusts less code and costs 7 times fewer cycles. The
 Rattle route is worth its cost only for a program whose contracts were checked.
 
+## A checked contract
+
+The executables above are built with `--unproved`. [rattle/contract-dot](rattle/contract-dot)
+is built by Rattle's other route, in which the compiler checks every proof before it writes the
+executable. Its function
+
+```rattle
+#[total]
+pub fn dot(a: &[u8], b: &[u8]) -> u64
+    requires { (length a.now ≡ length b.now) × (length a.now ≤ 65536) }
+    ensures { result ≡ specs.dot a.now b.now }
+```
+
+has a precondition, a postcondition stated with a function of the logic, and a loop invariant
+from which the checker proves that no index is out of bounds, that no addition or multiplication
+overflows, that the loop ends and that the result is the dot product. `main` reads two vectors of
+up to 4,096 bytes from standard input, calls `dot` and prints the result.
+
+**Rattle checked this contract for the executable whose run Ziren proved.** The build
+([rattle/build-contract.sh](rattle/build-contract.sh), Rattle's Bazel rules) ended in a verdict
+for a dev build and for an O3 build, and both files are checked in:
+
+| executable | build | SHA-256 | x86 instructions | Ziren cycles | compressed proof, one GPU | 16 CPU threads |
+|---|---|---|---|---|---|---|
+| `rattle/contract-dot/dot` | dev | `03e2d1f9…6ef7` | 70,864 | 5,335,594 | 4.8 s | not run |
+| `rattle/contract-dot/dot-o3` | O3 | `23d5532a…dadd` | 3,060 | 1,910,188 | 3.8 s | 472.7 s |
+
+The run is on 8,192 pseudo-random bytes; the public values of each proof hold the SHA-256 of
+the executable, the SHA-256 of the input, status 0 and the output `"67187565\n"`, which is the
+dot product computed by [scripts/dot-input.py](scripts/dot-input.py). Each proof is 270,596
+bytes and verifies in 0.04 s.
+
+What "checked" covers, precisely ([docs/CONTRACT.md](docs/CONTRACT.md) has the full statement
+and every command):
+
+- The contract of `dot` is proved about the compiler's intermediate form (MIR), by the AnTT
+  proof checker, and so is the fact that `main` calls `dot` within its precondition and that the
+  program has no undefined behaviour.
+- The verified backend's theorem carries that to the bytes: every run of the executable
+  corresponds to a run of the MIR. Rattle's documentation states that a proved program has this
+  theorem in a dev build and at O3, so it holds for both files.
+- `main` has no contract of its own, so no theorem says that the printed digits are the value
+  that `dot` returned; the tests check that.
+- Rattle's theorem is about its model of x86-64 and Linux; the Ziren proof is about a run on
+  this repository's emulator. The two meet in the SHA-256 of the executable, and the emulator's
+  agreement with the processor is tested, not proved.
+
+A version that violates the contract is rejected:
+[rejected/kernel.rt](rattle/contract-dot/rejected/kernel.rt) drops the equal-length
+precondition, so `b[index]` can be out of bounds, and the build stops with
+"`kernel-dot` has goals that its tactic doesn't prove", naming the bounds check of line 17
+([the whole message](rattle/contract-dot/rejected/message.txt)). No executable is written.
+
+## Transformer inference
+
+[rattle/transformer](rattle/transformer) is a decoder-only transformer in Rattle with integer
+arithmetic only: the `stories260K` model of llama2.c (5 layers, 8 heads, embedding size 64,
+260 thousand parameters, 512-token vocabulary, MIT licence), with 8-bit weights, 16.16
+fixed-point activations, table-based exponential and logistic functions, a key and value cache
+and greedy decoding. The model and the prompt come on standard input; the proof's public values
+are the SHA-256 of the executable, the SHA-256 of standard input, and the generated tokens.
+[docs/TRANSFORMER.md](docs/TRANSFORMER.md) has every command.
+
+> **Once upon a time**, there was a little girl named Lily. She loved to play outside in the
+> park. One day, she saw
+
+(32 tokens after the prompt in bold; 1,508.7 M Ziren cycles; proved in 67.8 s on one RTX 5090.)
+
+**References.** [ml/llm.py](ml/llm.py) has a float32 model (numpy) and the integer model in
+Python integers. The Rattle executable matches the integer model bit for bit on every input
+tried, on the processor and on the emulator. Against float32, the integer model picks the same
+next token in 506 of 512 positions (8 prompts, 64 tokens each, same context); when each model
+continues its own text, 3 of 8 prompts give the same 64 tokens and the others part after 13 to
+61 tokens. The difference is the 8-bit weights.
+
+**Cost** (O3 build, prompt of 5 tokens):
+
+| generated tokens | x86 instructions | Ziren cycles | Rust guest, cycles | ratio | proof on one GPU: Rattle | Rust |
+|---|---|---|---|---|---|---|
+| 1 | 12,666,573 | 152,635,042 | 14,942,013 | 10.2 | 8.2 s | 2.8 s |
+| 8 | 32,679,175 | 379,038,574 | 36,722,260 | 10.3 | 17.8 s | 4.4 s |
+| 32 | 105,549,542 | 1,508,655,286 | 118,564,278 | 12.7 | 67.8 s | 9.9 s |
+| 64 | 212,952,467 | 3,866,896,636 | 244,910,817 | 15.8 | 171.9 s | 18.2 s |
+
+- One generated token is 226,560 multiply-adds. The O3 build executes 2.82 M x86 instructions for
+  it (12.5 per multiply-add) and the guest 29.5 M Ziren cycles (130 per multiply-add; 31 inside
+  the loops), rising to 73.7 M for tokens 33 to 64 because attention over the earlier positions
+  runs outside those loops. The Rust guest takes 3.05 M cycles per token (13.5 per multiply-add).
+- Over a whole run that is 11.5 to 18.2 cycles per x86 instruction, against 35.3 for the
+  Fibonacci loop: the emulator runs the loop of an inner product through one form for the whole
+  loop. Without that form the same run took 112 cycles per x86 instruction
+  ([the three steps](docs/TRANSFORMER.md#5-what-the-emulator-needed)).
+- Reading standard input costs 71 M cycles per MiB (20 M for this model, which is 0.28 MiB),
+  against 3.6 M in the Rust guest. An input of 32 MiB ran, one of 64 MiB did not.
+- A compressed proof is 270.6 kB for every length and verifies in about 0.05 s. On 16 CPU threads
+  the proof of one token took 2,047 s.
+
+![Cycles of each further token](docs/figures/transformer-cycles-per-token.svg)
+
+*Figure 6. Ziren cycles of each further generated token, for the Rust guest, the Rattle O3 build
+on the emulator, and the same build before the emulator had a form for `inc` and for the loop.*
+
+![Proving time](docs/figures/transformer-proving-time.svg)
+
+*Figure 7. Time of a compressed proof on one GPU against the number of generated tokens.*
+
+The emulator needed 22 more instructions for these executables (AVX2 integer and BMI forms),
+each tested against the processor. Not done: the next model size (15 M parameters; its 58 MiB of
+input is above what the guest can read, and it was not downloaded), the two attention loops and
+32-byte copies in the emulator, and a checked build of the transformer.
+
 ## Limits
 
-- Of the dev and O3 generators' output only the Fibonacci program was run. Other programs may use
-  instructions (AVX2 among them) that the emulator does not implement.
-- One thread, no signals, no files other than standard input, output and error, no SIMD beyond the
-  scalar SSE2 and the few AVX forms that the runtime uses.
+- Of the dev and O3 generators' output three programs were run: Fibonacci, the dot product and
+  the transformer. Other programs may use instructions that the emulator does not implement.
+- One thread, no signals, no files other than standard input, output and error. Of SIMD it has
+  scalar SSE2 and the AVX2 forms that these three programs and the runtime use; no floating-point
+  vectors.
 - System calls: `read`, `write`, `readv`, `writev`, `preadv2`, `pwritev2`, `mmap` (anonymous),
   `munmap` (addresses are not reused), `mremap`, `madvise`, `rt_sigaction`, `rt_sigprocmask`,
   `sched_yield`, `getrlimit`, `sysinfo`, `futex`, `clock_gettime` (a counter of instructions),
   `getrandom` (a constant), `exit`, `exit_group`.
 - Memory: one 512 MiB address space for the image, the heap and a 1 MiB stack.
-- The cost: 35 to 73 Ziren cycles per x86 instruction, and about 0.45 M cycles to load, hash and
+- The cost: 35 to 73 Ziren cycles per x86 instruction for Fibonacci, about 90 for code with
+  loads, multiplications and overflow checks outside a recognised loop, about 300 for a vector
+  instruction, 71 M cycles per MiB of standard input, and about 0.45 M cycles to load, hash and
   decode an executable of 68 kB. A baseline build executes 94 thousand instructions of runtime
   start-up before `main`.
 - An executable must have one executable segment, not writable, and its read-only segments below
@@ -374,4 +494,4 @@ sources and estimates, is in [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md)):
 
 ## License
 
-Apache-2.0. See [NOTICE](NOTICE) for the origin of the checked-in executable.
+Apache-2.0. See [NOTICE](NOTICE) for the origin of the checked-in executables and of the model.

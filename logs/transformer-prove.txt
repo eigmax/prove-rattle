@@ -1,0 +1,78 @@
+# Compressed proofs on one RTX 5090, in order, one prover start. t = the O3 transformer on the emulator,
+# rust = the Rust guest; the number is the count of generated tokens; warm, rustw = the first proof of a guest
+# after the start. rescues = allocations that the prover had to retry so far (from its log).
+30-warm-t1 rc=0 DATA,-,12666573,152635042,0,0.79,compressed,26.5,0.14,270589 rescues=0
+31-t1 rc=0 DATA,-,12666573,152635042,0,0.97,compressed,9.5,0.08,270589 rescues=0
+32-t8 rc=0 DATA,-,32679175,379038574,0,1.32,compressed,19.3,0.05,270603 rescues=0
+33-t32 rc=0 DATA,-,105549542,1508655286,0,4.81,compressed,68.9,0.06,270651 rescues=0
+34-t64 rc=0 DATA,-,212952467,3866896636,0,11.90,compressed,171.9,0.05,270715 rescues=0
+35-t1 rc=0 DATA,-,12666573,152635042,0,0.63,compressed,8.2,0.04,270589 rescues=0
+36-t8 rc=0 DATA,-,32679175,379038574,0,1.23,compressed,17.8,0.04,270603 rescues=0
+37-t32 rc=0 DATA,-,105549542,1508655286,0,3.89,compressed,67.8,0.05,270651 rescues=0
+40-rustw1 rc=0 DATA,1,0,24817918,0,0.27,compressed,3.9,0.06,270549 rescues=0
+41-rust1 rc=0 DATA,1,0,24817918,0,0.28,compressed,2.8,0.04,270549 rescues=0
+42-rust8 rc=0 DATA,8,0,46600537,0,0.21,compressed,4.4,0.04,270563 rescues=0
+43-rust32 rc=0 DATA,32,0,128442555,0,0.27,compressed,9.9,0.05,270611 rescues=0
+44-rust64 rc=0 DATA,64,0,254791466,0,0.69,compressed,18.2,0.05,270675 rescues=0
+
+# The host's output for 32 tokens
+x86-64 executable   sha256 9afac4579c1956748f25c856f72a88b1391804f0c03da56717309b7c7d9d0bd7
+standard input      sha256 846f11fa9754d9e923c779a2f83ed1c5210089778f6692faa8c89652f5562019  (292658 bytes)
+exit status         0
+standard output     16-bit words [432, 383, 286, 261, 376, 298, 315, 421, 395, 317, 426, 338, 401, 396, 267, 337, 410, 408, 419, 292, 411, 322, 265, 282, 295, 433, 426, 385, 328, 432, 358, 394]
+x86 instructions    105549542
+zkVM cycles         1508655286  (14.3 per x86 instruction)
+executor time       4.81 s
+checked             the output equals py-32.out
+guest verifying key 0x003fabe47ebc53617b4128fcdbd9f1f3f55f0193a8b9e1c5f698a2f6178df6ea
+proof kind          compressed
+proving time        68.9 s
+verified            yes, in 0.06 s, with the public values above
+saved               33-t32.bin  (270651 bytes)
+DATA,-,105549542,1508655286,0,4.81,compressed,68.9,0.06,270651
+
+# The host's output for 64 tokens
+x86-64 executable   sha256 9afac4579c1956748f25c856f72a88b1391804f0c03da56717309b7c7d9d0bd7
+standard input      sha256 bb53f65c0e9d757bcc1d326540818ac8d443ca047e9f353db7b1873c1ccf1f62  (292658 bytes)
+exit status         0
+standard output     16-bit words [432, 383, 286, 261, 376, 298, 315, 421, 395, 317, 426, 338, 401, 396, 267, 337, 410, 408, 419, 292, 411, 322, 265, 282, 295, 433, 426, 385, 328, 432, 358, 394, 261, 370, 432, 352, 266, 268, 388, 426, 338, 391, 266, 267, 337, 335, 312, 432, 398, 312, 286, 267, 414, 270, 333, 415, 426, 338, 261, 419, 355, 311, 357, 432]
+x86 instructions    212952467
+zkVM cycles         3866896636  (18.2 per x86 instruction)
+executor time       11.90 s
+checked             the output equals py-64.out
+guest verifying key 0x003fabe47ebc53617b4128fcdbd9f1f3f55f0193a8b9e1c5f698a2f6178df6ea
+proof kind          compressed
+proving time        171.9 s
+verified            yes, in 0.05 s, with the public values above
+saved               34-t64.bin  (270715 bytes)
+DATA,-,212952467,3866896636,0,11.90,compressed,171.9,0.05,270715
+
+# The Rust guest's host for 32 tokens
+input               sha256 846f11fa9754d9e923c779a2f83ed1c5210089778f6692faa8c89652f5562019  (292658 bytes)
+status              0
+output tokens       [432, 383, 286, 261, 376, 298, 315, 421, 395, 317, 426, 338, 401, 396, 267, 337, 410, 408, 419, 292, 411, 322, 265, 282, 295, 433, 426, 385, 328, 432, 358, 394]
+checked             the output equals py-32.out
+zkVM cycles         128442555
+executor time       0.27 s
+guest verifying key 0x00a950fc912967ae17aac77bb0ff82996857eccee12f212fb3749e91031b0f82
+proof kind          compressed
+proving time        9.9 s
+verified            yes, in 0.05 s, with the public values above
+saved               43-rust32.bin  (270611 bytes)
+DATA,32,0,128442555,0,0.27,compressed,9.9,0.05,270611
+
+# One generated token on the CPU (16 threads, one shard at a time, 64 GB cap), Ziren 2cfde11b5
+x86-64 executable   sha256 9afac4579c1956748f25c856f72a88b1391804f0c03da56717309b7c7d9d0bd7
+standard input      sha256 08aa1cf1e0b30ae87fcb162d4b5bdc4e12ebfd73bf060e46f4d3b11be6e4ef9e  (292658 bytes)
+exit status         0
+standard output     16-bit words [432]
+x86 instructions    12666573
+zkVM cycles         152635042  (12.1 per x86 instruction)
+executor time       0.81 s
+checked             the output equals py-1.out
+guest verifying key 0x007ffede800f3ae3716f6a720b009b3034a0a3e68bd446f7f5adadb4e352b713
+proof kind          compressed
+proving time        2047.4 s
+verified            yes, in 0.02 s, with the public values above
+saved               t1.bin  (270589 bytes)
+DATA,-,12666573,152635042,0,0.81,compressed,2047.4,0.02,270589

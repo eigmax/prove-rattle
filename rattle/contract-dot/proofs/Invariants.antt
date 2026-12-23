@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌≤◌
+from Rattle.dot_product.crate.given use kernel-dot-given
+from Rattle.dot_product.specs use dot_of_first
+from native.List use length
+from std.Path use ◌≡◌
+
+-- After `index` turns the sum is the dot product of the first `index` pairs, and each product
+-- is at most 255 * 255 = 65,025, which keeps the sum below 2^64.
+abbrev pub kernel-dot {𝓁} : kernel-dot-given {𝓁, _}
+kernel-dot = record {
+  loop-index = λ now.
+      (now.sum ≡ dot_of_first now.index now.a.now now.b.now)
+      × (now.index ≤ length now.a.now)
+      × (now.sum ≤ now.index * 65025);
+  loop-index-measure = λ now. length now.a - now.index;
+}

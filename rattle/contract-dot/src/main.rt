@@ -1,0 +1,65 @@
+//! Reads two vectors of bytes from standard input, the first half of the input and the second
+//! half, and prints their dot product in decimal, followed by a newline.
+//!
+//! It exits with 0, with 1 if a read or a write fails, or with 2 if the input has an odd number
+//! of bytes or more than 8,192.
+
+#![dialect(Rust)]
+
+mod kernel;
+
+use std::io;
+
+const INPUT: u32 = 0;
+const OUTPUT: u32 = 1;
+const DONE: u8 = 0;
+const CALL_FAILED: u8 = 1;
+const INVALID: u8 = 2;
+
+/// Writes the number in decimal, then a newline.
+fn print(mut value: u64) -> bool {
+    let mut text = [0u8; 21];
+    let mut start: usize = 20;
+    text[20] = b'\n';
+    loop {
+        start -= 1;
+        text[start] = b'0' + (value % 10) as u8;
+        value /= 10;
+        if value == 0 {
+            break;
+        }
+    }
+    let mut waiting = &text[start..];
+    while waiting.len() > 0 {
+        let Ok(count) = io::write(OUTPUT, waiting) else {
+            return false;
+        };
+        waiting = &waiting[count..];
+    }
+    true
+}
+
+fn main() -> u8 {
+    let mut buffer = [0u8; 8193];
+    let mut filled: usize = 0;
+    loop {
+        if filled == buffer.len() {
+            return INVALID;
+        }
+        let Ok(count) = io::read(INPUT, &mut buffer[filled..]) else {
+            return CALL_FAILED;
+        };
+        if count == 0 {
+            break;
+        }
+        filled += count;
+    }
+    if filled % 2 != 0 {
+        return INVALID;
+    }
+    let (a, b) = buffer[..filled].split_at(filled / 2);
+    if a.len() != b.len() || a.len() > 65536 {
+        return INVALID;
+    }
+    if print(kernel::dot(a, b)) { DONE } else { CALL_FAILED }
+}

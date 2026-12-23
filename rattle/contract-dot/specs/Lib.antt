@@ -1,0 +1,14 @@
+-- What the contract of `kernel::dot` is stated with.
+
+from Prim.Native.Nat use ℕ, suc, zero, ◌*◌, ◌+◌
+from native.List use get_or, length
+from std.List use List
+
+-- The sum of the products of the first `count` pairs. An index past a list's end reads 0.
+abbrev pub dot_of_first : ℕ → List ℕ → List ℕ → ℕ
+dot_of_first zero _ _ = 0
+dot_of_first (suc count) a b = dot_of_first count a b + get_or a count 0 * get_or b count 0
+
+-- The dot product: the sum of the products of all the pairs, one for each element of `a`.
+abbrev pub dot : List ℕ → List ℕ → ℕ
+dot a b = dot_of_first (length a) a b

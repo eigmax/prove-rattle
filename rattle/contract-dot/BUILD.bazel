@@ -1,0 +1,14 @@
+load("//bazel:rules.bzl", "rattle_binary")
+
+# A build of either target checks every proof of the crate and of the crates below it, and its
+# verdict writes the executable. The first is a dev build, the second runs every pass.
+rattle_binary(
+    name = "dot_product",
+    deps = ["//library/std"],
+)
+
+rattle_binary(
+    name = "dot_product.o3",
+    o3 = True,
+    deps = ["//library/std"],
+)

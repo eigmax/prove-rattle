@@ -1,0 +1,41 @@
+INFO: Analyzed target //tests/programs/dot_rejected:dot_rejected (1 packages loaded, 7 targets configured).
+ERROR: tests/programs/dot_rejected/BUILD.bazel:5:14: Checking the theorem of //tests/programs/dot_rejected:dot_rejected failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _binary rule target //tests/programs/dot_rejected:dot_rejected) bazel-out/k8-fastbuild/bin/rattle theorem --crate-name dot_rejected --output bazel-out/k8-fastbuild/bin/tests/programs/dot_rejected/dot_rejected.theorem --threads 12 --logic-hashes ... (remaining 111 arguments skipped)
+Use --sandbox_debug to see verbose messages from the sandbox and retain the sandbox build root for debugging
+error: `kernel-dot` has goals that its tactic doesn't prove
+  --> tests/programs/dot_rejected/src/kernel.rt:10:1
+   |
+10 | pub fn dot(a: &[u8], b: &[u8]) -> u64
+   | ^
+    given loop-index : kernel-dot-loop-index → Type κ
+    given loop-index-measure : kernel-dot-loop-index-measure → ℕ
+      -- kernel-dot-loop-index is { this-call : ThisCall; args : { a : slice-RefSlice-Value ℕ; b : slice-RefSlice-Value ℕ; }; a : slice-RefSlice-Value ℕ; b : slice-RefSlice-Value ℕ; sum : ℕ; sum-initial : ℕ; index : ℕ; index-initial : ℕ; target : Target; }
+      -- kernel-dot-loop-index-measure is { args : { a : List ℕ; b : List ℕ; }; a : List ℕ; b : List ℕ; sum : ℕ; index : ℕ; }
+      this-call : ThisCall
+      args : { a : slice-RefSlice-Value ℕ; b : slice-RefSlice-Value ℕ; }
+      requires : ⟦length a.now ≤ 65536⟧ where a = args.a
+      target : Target
+      target-width : address_space target ≡ 2 ^ usize_bits
+      ranges : { a-length : (2 * (length args.a.now)) < (address_space target); a-items : EachItem ℕ (λ item. item < (2 ^ 8)) args.a.now; b-length : (2 * (length args.b.now)) < (address_space target); b-items : EachItem ℕ (λ item. item < (2 ^ 8)) args.b.now; }
+      loop-index : { sum : ℕ; index : ℕ; invariant : kernel-dot.loop-index { this-call = this-call; args = args; a = args.a; b = args.b; sum = loop-index.sum; index = loop-index.index; sum-initial = 0; index-initial = 0; target = target; }; }
+      ranges-loop-index : { sum : loop-index.sum < (2 ^ 64); index : loop-index.index < (address_space target); }
+      len : { result : ℕ; ensures : { value : ⟦result ≡ length self.now⟧ where self = args.a, result = len.result; }; range : len.result < (address_space target); }
+      loop-index-test : { is : loop-index.index < len.result; }
+      check_bound : { result : ⊤; ensures : { value : ⟦index < len⟧ where index = loop-index.index, len = length args.a.now; }; }
+      element-a : { value : ℕ; is : get_elem? args.a.now loop-index.index ≡ Some element-a.value; }
+      ranges-a : { value : element-a.value < (2 ^ 8); }
+    goal check_bound-2-allowed, line 17 : (⟦len ≤ index⟧ where index = loop-index.index, len = length args.b.now) → (kernel-dot-panics_only_if this-call args.a args.b)
+    if a goal is false, fix the code, its contract or an invariant
+    otherwise answer each goal in proofs/, like this:
+      from RattleGenerated.Prelude use ThisTarget
+      mod proofs ⦃this_target : ThisTarget⦄ where
+      from Rattle.dot_rejected.crate.needs use kernel-dot-check_bound-2-allowed-goal
+      pub kernel-dot-check_bound-2-allowed {𝓁} : kernel-dot-check_bound-2-allowed-goal {𝓁}
+      -- A tactic sees inside an `unfoldable` spec only with the line `unfolding NAME` here.
+      kernel-dot-check_bound-2-allowed known = grind_qf
+found 1 error
+INFO: Found 1 target...
+Target //tests/programs/dot_rejected:dot_rejected failed to build
+Use --verbose_failures to see the command lines of failed build steps.
+INFO: Elapsed time: 1.435s, Critical Path: 1.25s
+INFO: 7 processes: 5 internal, 2 linux-sandbox.
+ERROR: Build did NOT complete successfully

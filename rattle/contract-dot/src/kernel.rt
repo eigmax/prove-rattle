@@ -1,0 +1,20 @@
+//! The dot product of two vectors of bytes. This module is plain Rattle: `+`, `*` and an index
+//! are not checked when the program runs, so each needs a proof that it cannot fail.
+
+/// The sum of `a[i] * b[i]` over every index.
+///
+/// A caller has to prove that the two slices are equally long and hold at most 65,536 bytes
+/// each. Then the sum is at most 65,536 * 255 * 255, which is below 2^64.
+#[total]
+pub fn dot(a: &[u8], b: &[u8]) -> u64
+    requires { (length a.now ≡ length b.now) × (length a.now ≤ 65536) }
+    ensures { result ≡ specs.dot a.now b.now }
+{
+    let mut sum: u64 = 0;
+    let mut index: usize = 0;
+    while index < a.len() {
+        sum += (a[index] as u64) * (b[index] as u64);
+        index += 1;
+    }
+    sum
+}

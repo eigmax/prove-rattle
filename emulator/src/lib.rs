@@ -1526,6 +1526,202 @@ impl<'a> Cpu<'a> {
                 }
                 self.v[reg] = t;
             }
+            (1, 1, 0xF4) | (1, 1, 0xD4) | (1, 1, 0x6C) | (1, 1, 0x62) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let a = self.v[vvvv];
+                let mut b = [0u64; 4];
+                for (i, x) in b.iter_mut().enumerate().take(n) {
+                    *x = if isreg { self.v[rm][i] } else { self.mem.read(addr.wrapping_add(8 * i as u64), 8)? };
+                }
+                let low = 0xFFFF_FFFFu64;
+                let mut t = [0u64; 4];
+                for i in 0..n {
+                    let even = i & !1;
+                    t[i] = match (op, i % 2) {
+                        (0xF4, _) => (a[i] & low) * (b[i] & low),
+                        (0xD4, _) => a[i].wrapping_add(b[i]),
+                        (0x6C, 0) => a[even],
+                        (0x6C, _) => b[even],
+                        (_, 0) => (a[even] & low) | ((b[even] & low) << 32),
+                        _ => (a[even] >> 32) | ((b[even] >> 32) << 32),
+                    };
+                }
+                self.v[reg] = t;
+            }
+            (1, 1, 0x73) => {
+                let (isreg, kind, rm, _) = unsafe { self.modrm(p, &mut pos, 0, 1) };
+                let rm = rm | ((rex as usize & 1) << 3);
+                let count = unsafe { *p.add(pos) } as u32;
+                pos += 1;
+                if !isreg || (kind != 2 && kind != 6) {
+                    return Err(bad);
+                }
+                let mut t = [0u64; 4];
+                for (i, x) in t.iter_mut().enumerate().take(n) {
+                    let a = self.v[rm][i];
+                    *x = if count > 63 {
+                        0
+                    } else if kind == 2 {
+                        a >> count
+                    } else {
+                        a << count
+                    };
+                }
+                self.v[vvvv] = t;
+            }
+            (2, 1, 0x21) | (2, 1, 0x25) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let mut src = [0u64; 2];
+                if isreg {
+                    src = [self.v[rm][0], self.v[rm][1]];
+                } else if op == 0x21 {
+                    src[0] = self.mem.read(addr, 2 * n)?;
+                } else {
+                    src[0] = self.mem.read(addr, 8)?;
+                    if l {
+                        src[1] = self.mem.read(addr.wrapping_add(8), 8)?;
+                    }
+                }
+                let mut t = [0u64; 4];
+                if op == 0x21 {
+                    for j in 0..2 * n {
+                        let wide = (src[0] >> (8 * j)) as u8 as i8 as i32 as u32 as u64;
+                        t[j / 2] |= wide << (32 * (j % 2));
+                    }
+                } else {
+                    for (j, x) in t.iter_mut().enumerate().take(n) {
+                        *x = (src[j / 2] >> (32 * (j % 2))) as u32 as i32 as i64 as u64;
+                    }
+                }
+                self.v[reg] = t;
+            }
+            (3, 1, 0x39) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 1) };
+                let lane = 2 * (unsafe { *p.add(pos) } as usize & 1);
+                pos += 1;
+                if !l {
+                    return Err(bad);
+                }
+                let (lo, hi) = (self.v[reg][lane], self.v[reg][lane + 1]);
+                if isreg {
+                    self.v[rm] = [lo, hi, 0, 0];
+                } else {
+                    self.mem.write(addr, 8, lo)?;
+                    self.mem.write(addr.wrapping_add(8), 8, hi)?;
+                }
+            }
+            (3, 1, 0x00) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 1) };
+                let order = unsafe { *p.add(pos) } as usize;
+                pos += 1;
+                if !l || rex & 8 == 0 {
+                    return Err(bad);
+                }
+                let mut src = [0u64; 4];
+                for (i, x) in src.iter_mut().enumerate() {
+                    *x = if isreg { self.v[rm][i] } else { self.mem.read(addr.wrapping_add(8 * i as u64), 8)? };
+                }
+                let mut t = [0u64; 4];
+                for (i, x) in t.iter_mut().enumerate() {
+                    *x = src[(order >> (2 * i)) & 3];
+                }
+                self.v[reg] = t;
+            }
+            (2, 1, 0xF7) | (2, 2, 0xF7) | (2, 3, 0xF7) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let w = if rex & 8 != 0 { 8 } else { 4 };
+                let a = self.rm_get(isreg, rm, addr, w)?;
+                let count = (self.r[vvvv] & (8 * w as u64 - 1)) as u32;
+                let r = match pp {
+                    1 => a << count,
+                    2 => ((sx(a, w) as i64) >> count) as u64,
+                    _ => a >> count,
+                };
+                self.setr(reg, w, r);
+            }
+            (2, 0, 0xF2) | (2, 0, 0xF3) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let w = if rex & 8 != 0 { 8 } else { 4 };
+                let b = self.rm_get(isreg, rm, addr, w)?;
+                self.settle();
+                if op == 0xF2 {
+                    let r = !self.getr(vvvv, w) & b & mask(w);
+                    self.flags_logic(r, w);
+                    self.setr(reg, w, r);
+                } else if reg & 7 == 1 {
+                    let r = b.wrapping_sub(1) & b;
+                    self.flags_logic(r, w);
+                    self.cf = b == 0;
+                    self.setr(vvvv, w, r);
+                } else {
+                    return Err(bad);
+                }
+            }
+            (2, 1, 0x30) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let mut src = [0u64; 2];
+                if isreg {
+                    src = [self.v[rm][0], self.v[rm][1]];
+                } else {
+                    src[0] = self.mem.read(addr, 8)?;
+                    if l {
+                        src[1] = self.mem.read(addr.wrapping_add(8), 8)?;
+                    }
+                }
+                let mut t = [0u64; 4];
+                for j in 0..4 * n {
+                    let byte = (src[j / 8] >> (8 * (j % 8))) & 0xFF;
+                    t[j / 4] |= byte << (16 * (j % 4));
+                }
+                self.v[reg] = t;
+            }
+            (1, 1, 0xF5) | (1, 0, 0x54) | (1, 1, 0x54) | (1, 1, 0xDB) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let a = self.v[vvvv];
+                let mut t = [0u64; 4];
+                for (i, x) in t.iter_mut().enumerate().take(n) {
+                    let b = if isreg { self.v[rm][i] } else { self.mem.read(addr.wrapping_add(8 * i as u64), 8)? };
+                    *x = if op == 0xF5 {
+                        let word = |v: u64, j: usize| (v >> (16 * j)) as u16 as i16 as i32;
+                        let pair = |j: usize| {
+                            word(a[i], j).wrapping_mul(word(b, j)).wrapping_add(word(a[i], j + 1).wrapping_mul(word(b, j + 1))) as u32 as u64
+                        };
+                        pair(0) | (pair(2) << 32)
+                    } else {
+                        a[i] & b
+                    };
+                }
+                self.v[reg] = t;
+            }
+            (3, 1, 0x38) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 1) };
+                let lane = 2 * (unsafe { *p.add(pos) } as usize & 1);
+                pos += 1;
+                if !l {
+                    return Err(bad);
+                }
+                let (lo, hi) = if isreg {
+                    (self.v[rm][0], self.v[rm][1])
+                } else {
+                    (self.mem.read(addr, 8)?, self.mem.read(addr.wrapping_add(8), 8)?)
+                };
+                let mut t = self.v[vvvv];
+                t[lane] = lo;
+                t[lane + 1] = hi;
+                self.v[reg] = t;
+            }
+            (1, 1, 0x6E) | (1, 1, 0x7E) => {
+                let (isreg, reg, rm, addr) = unsafe { self.modrm(p, &mut pos, rex, 0) };
+                let w = if rex & 8 != 0 { 8 } else { 4 };
+                if l {
+                    return Err(bad);
+                }
+                if op == 0x6E {
+                    self.v[reg] = [self.rm_get(isreg, rm, addr, w)?, 0, 0, 0];
+                } else {
+                    self.rm_set(isreg, rm, addr, w, self.v[reg][0] & mask(w))?;
+                }
+            }
             _ => return Err(bad),
         }
         self.rip = self.rip.wrapping_add(pos as u64);

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" font-family="sans-serif" font-size="13">
+<rect width="720" height="440" fill="white"/>
+<text x="360.0" y="18" text-anchor="middle" font-size="15" fill="#222">Transformer: Ziren cycles of the whole run</text>
+<text x="390.0" y="422" text-anchor="middle" fill="#222">generated tokens after a 5-token prompt (log scale)</text>
+<text x="20" y="200.0" text-anchor="middle" fill="#222" transform="rotate(-90 20 200.0)">Ziren cycles (log scale)</text>
+<line x1="90.0" y1="30" x2="90.0" y2="370" stroke="#ddd"/>
+<text x="90.0" y="388" text-anchor="middle" fill="#222">1</text>
+<line x1="390.0" y1="30" x2="390.0" y2="370" stroke="#ddd"/>
+<text x="390.0" y="388" text-anchor="middle" fill="#222">10</text>
+<line x1="690.0" y1="30" x2="690.0" y2="370" stroke="#ddd"/>
+<text x="690.0" y="388" text-anchor="middle" fill="#222">100</text>
+<line x1="90" y1="370.0" x2="690" y2="370.0" stroke="#ddd"/>
+<text x="82" y="374.0" text-anchor="end" fill="#222">10M</text>
+<line x1="90" y1="285.0" x2="690" y2="285.0" stroke="#ddd"/>
+<text x="82" y="289.0" text-anchor="end" fill="#222">100M</text>
+<line x1="90" y1="200.0" x2="690" y2="200.0" stroke="#ddd"/>
+<text x="82" y="204.0" text-anchor="end" fill="#222">1G</text>
+<line x1="90" y1="115.0" x2="690" y2="115.0" stroke="#ddd"/>
+<text x="82" y="119.0" text-anchor="end" fill="#222">10G</text>
+<line x1="90" y1="30.0" x2="690" y2="30.0" stroke="#ddd"/>
+<text x="82" y="34.0" text-anchor="end" fill="#222">100G</text>
+<rect x="90" y="30" width="600" height="340" fill="none" stroke="#222"/>
+<polyline points="90.0,355.2 180.3,348.3 270.6,337.4 360.9,322.0 451.2,302.2 541.5,278.7 631.9,251.9" fill="none" stroke="#2e8b57" stroke-width="1.5"/>
+<circle cx="90.0" cy="355.2" r="4" fill="#2e8b57"/>
+<circle cx="180.3" cy="348.3" r="4" fill="#2e8b57"/>
+<circle cx="270.6" cy="337.4" r="4" fill="#2e8b57"/>
+<circle cx="360.9" cy="322.0" r="4" fill="#2e8b57"/>
+<circle cx="451.2" cy="302.2" r="4" fill="#2e8b57"/>
+<circle cx="541.5" cy="278.7" r="4" fill="#2e8b57"/>
+<circle cx="631.9" cy="251.9" r="4" fill="#2e8b57"/>
+<circle cx="475" cy="350" r="4" fill="#2e8b57"/>
+<text x="485" y="354" fill="#222">Rust for the zkVM</text>
+<polyline points="90.0,269.4 180.3,262.9 270.6,252.1 360.9,235.8 451.2,213.5 541.5,184.8 631.9,150.1" fill="none" stroke="#1f6fb2" stroke-width="1.5"/>
+<circle cx="90.0" cy="269.4" r="4" fill="#1f6fb2"/>
+<circle cx="180.3" cy="262.9" r="4" fill="#1f6fb2"/>
+<circle cx="270.6" cy="252.1" r="4" fill="#1f6fb2"/>
+<circle cx="360.9" cy="235.8" r="4" fill="#1f6fb2"/>
+<circle cx="451.2" cy="213.5" r="4" fill="#1f6fb2"/>
+<circle cx="541.5" cy="184.8" r="4" fill="#1f6fb2"/>
+<circle cx="631.9" cy="150.1" r="4" fill="#1f6fb2"/>
+<circle cx="475" cy="332" r="4" fill="#1f6fb2"/>
+<text x="485" y="336" fill="#222">Rattle O3 on the emulator</text>
+<polyline points="90.0,187.1 180.3,179.8 270.6,168.4 360.9,152.6 451.2,132.7 541.5,109.7" fill="none" stroke="#e08a00" stroke-width="1.5"/>
+<circle cx="90.0" cy="187.1" r="4" fill="#e08a00"/>
+<circle cx="180.3" cy="179.8" r="4" fill="#e08a00"/>
+<circle cx="270.6" cy="168.4" r="4" fill="#e08a00"/>
+<circle cx="360.9" cy="152.6" r="4" fill="#e08a00"/>
+<circle cx="451.2" cy="132.7" r="4" fill="#e08a00"/>
+<circle cx="541.5" cy="109.7" r="4" fill="#e08a00"/>
+<circle cx="475" cy="314" r="4" fill="#e08a00"/>
+<text x="485" y="318" fill="#222">Rattle O3, emulator before</text>
+<polyline points="90.0,173.4 180.3,166.1 270.6,154.8 360.9,139.0 451.2,119.2 541.5,96.1 631.9,70.4" fill="none" stroke="#c0392b" stroke-width="1.5"/>
+<circle cx="90.0" cy="173.4" r="4" fill="#c0392b"/>
+<circle cx="180.3" cy="166.1" r="4" fill="#c0392b"/>
+<circle cx="270.6" cy="154.8" r="4" fill="#c0392b"/>
+<circle cx="360.9" cy="139.0" r="4" fill="#c0392b"/>
+<circle cx="451.2" cy="119.2" r="4" fill="#c0392b"/>
+<circle cx="541.5" cy="96.1" r="4" fill="#c0392b"/>
+<circle cx="631.9" cy="70.4" r="4" fill="#c0392b"/>
+<circle cx="475" cy="296" r="4" fill="#c0392b"/>
+<text x="485" y="300" fill="#222">Rattle dev on the emulator</text>
+</svg>

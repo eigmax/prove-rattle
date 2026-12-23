@@ -1,0 +1,17 @@
+program,input_mebibytes,exit_status,x86_instructions,zkvm_cycles,note
+rattle o3,1,2,265770,79623555,
+rust,1,2,,3562341,
+rattle o3,2,2,502034,150888390,
+rust,2,2,,7117669,
+rattle o3,4,2,973391,293342192,
+rust,4,2,,14228325,
+rattle o3,8,2,1914321,578106079,
+rust,8,2,,28449637,
+rattle o3,16,2,3795387,1147556093,
+rust,16,2,,56892261,
+rattle o3,32,2,7556928,2286430086,
+rust,32,2,,113777509,
+rattle o3,64,,,,the guest ends with exit code 1
+rust,64,2,,227548005,
+rattle o3,128,,,,the guest ends with exit code 1
+rust,128,2,,455088997,

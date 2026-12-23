@@ -1,0 +1,15 @@
+program,generated_tokens,x86_instructions,zkvm_cycles,prover,kind,run,prove_seconds,verify_seconds,proof_bytes,note
+rattle o3,1,12666573,152635042,1 GPU,compressed,0,26.5,0.14,270589,first proof of this guest after the server started
+rattle o3,1,12666573,152635042,1 GPU,compressed,1,9.5,0.08,270589,
+rattle o3,8,32679175,379038574,1 GPU,compressed,1,19.3,0.05,270603,
+rattle o3,32,105549542,1508655286,1 GPU,compressed,1,68.9,0.06,270651,
+rattle o3,64,212952467,3866896636,1 GPU,compressed,1,171.9,0.05,270715,
+rattle o3,1,12666573,152635042,1 GPU,compressed,2,8.2,0.04,270589,
+rattle o3,8,32679175,379038574,1 GPU,compressed,2,17.8,0.04,270603,
+rattle o3,32,105549542,1508655286,1 GPU,compressed,2,67.8,0.05,270651,
+rust,1,,24817918,1 GPU,compressed,0,3.9,0.06,270549,first proof of this guest after the server started
+rust,1,,24817918,1 GPU,compressed,1,2.8,0.04,270549,
+rust,8,,46600537,1 GPU,compressed,1,4.4,0.04,270563,
+rust,32,,128442555,1 GPU,compressed,1,9.9,0.05,270611,
+rust,64,,254791466,1 GPU,compressed,1,18.2,0.05,270675,
+rattle o3,1,12666573,152635042,16 CPU threads,compressed,1,2047.4,0.02,270589,one shard at a time under a 64 GB cap

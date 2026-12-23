@@ -1,0 +1,9 @@
+prompt,tokens,same_free_running,first_difference,same_next_token,largest_logit_difference
+"",64,61,61,63,0.3047
+"Once upon a time",64,58,57,63,0.3047
+"Lily and Tom",64,64,-1,64,0.2825
+"One day, a little dog",64,55,55,63,0.3249
+"The sun was",64,64,-1,64,0.2977
+"There was a big red ball",64,13,13,63,0.3002
+"Mom said",64,36,35,62,0.2919
+"A cat named",64,64,-1,64,0.5922

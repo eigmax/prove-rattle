@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" font-family="sans-serif" font-size="13">
+<rect width="720" height="440" fill="white"/>
+<text x="360.0" y="18" text-anchor="middle" font-size="15" fill="#222">Transformer: time of a compressed proof on one GPU</text>
+<text x="390.0" y="422" text-anchor="middle" fill="#222">generated tokens after a 5-token prompt (log scale)</text>
+<text x="20" y="200.0" text-anchor="middle" fill="#222" transform="rotate(-90 20 200.0)">proving time, seconds (log scale)</text>
+<line x1="90.0" y1="30" x2="90.0" y2="370" stroke="#ddd"/>
+<text x="90.0" y="388" text-anchor="middle" fill="#222">1</text>
+<line x1="390.0" y1="30" x2="390.0" y2="370" stroke="#ddd"/>
+<text x="390.0" y="388" text-anchor="middle" fill="#222">10</text>
+<line x1="690.0" y1="30" x2="690.0" y2="370" stroke="#ddd"/>
+<text x="690.0" y="388" text-anchor="middle" fill="#222">100</text>
+<line x1="90" y1="370.0" x2="690" y2="370.0" stroke="#ddd"/>
+<text x="82" y="374.0" text-anchor="end" fill="#222">1</text>
+<line x1="90" y1="256.7" x2="690" y2="256.7" stroke="#ddd"/>
+<text x="82" y="260.7" text-anchor="end" fill="#222">10</text>
+<line x1="90" y1="143.3" x2="690" y2="143.3" stroke="#ddd"/>
+<text x="82" y="147.3" text-anchor="end" fill="#222">100</text>
+<line x1="90" y1="30.0" x2="690" y2="30.0" stroke="#ddd"/>
+<text x="82" y="34.0" text-anchor="end" fill="#222">1k</text>
+<rect x="90" y="30" width="600" height="340" fill="none" stroke="#222"/>
+<polyline points="90.0,319.3 360.9,297.1 541.5,257.2 631.9,227.2" fill="none" stroke="#2e8b57" stroke-width="1.5"/>
+<circle cx="90.0" cy="319.3" r="4" fill="#2e8b57"/>
+<text x="97.0" y="333.3" fill="#222" font-size="11">2.8 s</text>
+<circle cx="360.9" cy="297.1" r="4" fill="#2e8b57"/>
+<text x="367.9" y="311.1" fill="#222" font-size="11">4.4 s</text>
+<circle cx="541.5" cy="257.2" r="4" fill="#2e8b57"/>
+<text x="548.5" y="271.2" fill="#222" font-size="11">9.9 s</text>
+<circle cx="631.9" cy="227.2" r="4" fill="#2e8b57"/>
+<text x="638.9" y="241.2" fill="#222" font-size="11">18.2 s</text>
+<circle cx="475" cy="350" r="4" fill="#2e8b57"/>
+<text x="485" y="354" fill="#222">Rust for the zkVM</text>
+<polyline points="90.0,266.4 360.9,228.3 541.5,162.5 631.9,116.7" fill="none" stroke="#1f6fb2" stroke-width="1.5"/>
+<circle cx="90.0" cy="266.4" r="4" fill="#1f6fb2"/>
+<text x="97.0" y="280.4" fill="#222" font-size="11">8.2 s</text>
+<circle cx="360.9" cy="228.3" r="4" fill="#1f6fb2"/>
+<text x="367.9" y="242.3" fill="#222" font-size="11">17.8 s</text>
+<circle cx="541.5" cy="162.5" r="4" fill="#1f6fb2"/>
+<text x="548.5" y="176.5" fill="#222" font-size="11">67.8 s</text>
+<circle cx="631.9" cy="116.7" r="4" fill="#1f6fb2"/>
+<text x="638.9" y="130.7" fill="#222" font-size="11">171.9 s</text>
+<circle cx="475" cy="332" r="4" fill="#1f6fb2"/>
+<text x="485" y="336" fill="#222">Rattle O3 on the emulator</text>
+</svg>

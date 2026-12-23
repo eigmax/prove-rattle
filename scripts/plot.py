@@ -47,8 +47,9 @@ def save(name, parts):
     print("wrote", os.path.relpath(path, ROOT))
 
 
-def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), connect=False, legend=170):
-    """series: (label, colour, [(x, y, point label)]). lines: (colour, a, b) for y = a + b x."""
+def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), connect=False, legend=170, legend_at=None):
+    """series: (label, colour, [(x, y, point label)]). lines: (colour, a, b) for y = a + b x. The legend is at the
+    bottom right, `legend` wide, or with its first row at `legend_at`."""
     tx = (lambda v: math.log10(v)) if log else (lambda v: v)
     points = [p for _, _, ps in series for p in ps]
     xs, ys = [tx(p[0]) for p in points], [tx(p[1]) for p in points]
@@ -81,8 +82,9 @@ def scatter(name, title, xlabel, ylabel, series, lines=(), log=False, notes=(), 
             elif text:
                 parts.append(f'<text x="{px(x) + 7:.1f}" y="{py(y) + 14:.1f}" fill="{INK}" font-size="11">{text}</text>')
         if label:
-            parts.append(f'<circle cx="{W - R - legend}" cy="{H - B - 20 - 18 * i}" r="4" fill="{colour}"/>')
-            parts.append(f'<text x="{W - R - legend + 10}" y="{H - B - 16 - 18 * i}" fill="{INK}">{label}</text>')
+            lx, ly = (legend_at[0], legend_at[1] + 18 * i) if legend_at else (W - R - legend, H - B - 20 - 18 * i)
+            parts.append(f'<circle cx="{lx}" cy="{ly}" r="4" fill="{colour}"/>')
+            parts.append(f'<text x="{lx + 10}" y="{ly + 4}" fill="{INK}">{label}</text>')
     for i, note in enumerate(notes):
         parts.append(f'<text x="{L + 12}" y="{T + 20 + 18 * i}" fill="{INK}">{note}</text>')
     save(name, parts)
@@ -214,6 +216,74 @@ def main():
         lines=[(BLUE, ga, gb)],
         log=True,
         notes=[f"one GPU: {ga:.1f} s + {gb * 1e8:.2f} s per 100 M cycles"],
+    )
+    transformer()
+
+
+def transformer():
+    """The figures of docs/TRANSFORMER.md."""
+    runs = rows("transformer.csv")
+    last = runs[-2]["emulator"]
+    first = runs[0]["emulator"]
+    green, orange = "#2e8b57", "#e08a00"
+
+    def total(program, emulator):
+        return [(int(r["generated_tokens"]), float(r["zkvm_cycles"])) for r in runs if r["program"] == program and r["emulator"] == emulator]
+
+    def further(points):
+        """Cycles of each further token between two measured counts, at the larger count."""
+        return [(n, (c - c0) / (n - n0), f"{(c - c0) / (n - n0) / 1e6:.1f} M") for (n0, c0), (n, c) in zip(points, points[1:])]
+
+    plain = lambda points: [(n, c, "") for n, c in points]
+    rust, o3, o3_first, dev = total("rust", "-"), total("rattle o3", last), total("rattle o3", first), total("rattle dev", last)
+    scatter(
+        "transformer-cycles-per-token.svg",
+        "Transformer: Ziren cycles of each further generated token",
+        "generated tokens after a 5-token prompt (log scale)",
+        "Ziren cycles per token (log scale)",
+        [
+            ("Rattle O3, emulator before", orange, further(o3_first)),
+            ("Rattle O3 on the emulator", BLUE, further(o3)),
+            ("Rust for the zkVM", green, further(rust)),
+        ],
+        log=True,
+        connect=True,
+        legend_at=(120, 118),
+    )
+    scatter(
+        "transformer-rattle-vs-rust.svg",
+        "Transformer: Ziren cycles of the whole run",
+        "generated tokens after a 5-token prompt (log scale)",
+        "Ziren cycles (log scale)",
+        [
+            ("Rust for the zkVM", green, plain(rust)),
+            ("Rattle O3 on the emulator", BLUE, plain(o3)),
+            ("Rattle O3, emulator before", orange, plain(o3_first)),
+            ("Rattle dev on the emulator", RED, plain(dev)),
+        ],
+        log=True,
+        connect=True,
+        legend=215,
+    )
+    proofs = [r for r in rows("transformer-proofs.csv") if r["prover"] == "1 GPU" and r["run"] != "0"]
+
+    def times(program):
+        out = {}
+        for r in proofs:
+            if r["program"] == program:
+                n, t = int(r["generated_tokens"]), float(r["prove_seconds"])
+                out[n] = min(t, out.get(n, t))
+        return [(n, t, f"{t:g} s") for n, t in sorted(out.items())]
+
+    scatter(
+        "transformer-proving-time.svg",
+        "Transformer: time of a compressed proof on one GPU",
+        "generated tokens after a 5-token prompt (log scale)",
+        "proving time, seconds (log scale)",
+        [("Rust for the zkVM", green, times("rust")), ("Rattle O3 on the emulator", BLUE, times("rattle o3"))],
+        log=True,
+        connect=True,
+        legend=215,
     )
 
 

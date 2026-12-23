@@ -1,0 +1,36 @@
+emulator,program,generated_tokens,steps,x86_instructions,zkvm_cycles
+general decoder for inc,rattle o3,1,5,12666573,1419239579
+general decoder for inc,rattle dev,1,5,24568836,2053604055
+general decoder for inc,rattle o3,2,6,15491042,1729068409
+general decoder for inc,rattle dev,2,6,29950789,2500477132
+general decoder for inc,rattle o3,4,8,21173894,2351967797
+general decoder for inc,rattle dev,4,8,40773569,3399065087
+general decoder for inc,rattle o3,8,12,32679175,3611373433
+general decoder for inc,rattle dev,8,12,62661648,5216312855
+general decoder for inc,rattle o3,16,20,56237886,6183188722
+general decoder for inc,rattle dev,16,20,107394357,8929885487
+general decoder for inc,rattle o3,32,36,105549542,11540794665
+general decoder for inc,rattle dev,32,36,200680350,16673526343
+decoded form for inc and dec,rattle o3,1,5,12666573,1152229696
+decoded form for inc and dec,rattle o3,2,6,15491042,1402186301
+form for the inner-product loop,rattle o3,1,5,12666573,152635042
+form for the inner-product loop,rattle o3,2,6,15491042,182142272
+form for the inner-product loop,rattle dev,1,5,24568836,2054852115
+-,rust,1,5,,14942013
+form for the inner-product loop,rattle dev,2,6,29950789,2501733834
+-,rust,2,6,,17994977
+form for the inner-product loop,rattle o3,4,8,21173894,243887188
+form for the inner-product loop,rattle dev,4,8,40773569,3400324175
+-,rust,4,8,,24160327
+form for the inner-product loop,rattle o3,8,12,32679175,379038574
+form for the inner-product loop,rattle dev,8,12,62661648,5217573678
+-,rust,8,12,,36722260
+form for the inner-product loop,rattle o3,16,20,56237886,694630463
+form for the inner-product loop,rattle dev,16,20,107394357,8931171200
+-,rust,16,20,,62776741
+form for the inner-product loop,rattle o3,32,36,105549542,1508655286
+form for the inner-product loop,rattle dev,32,36,200680350,16674815097
+-,rust,32,36,,118564278
+form for the inner-product loop,rattle o3,64,68,212952467,3866896636
+form for the inner-product loop,rattle dev,64,68,402551371,33428678211
+-,rust,64,68,,244910817

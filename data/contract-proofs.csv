@@ -1,0 +1,6 @@
+executable,input_bytes,x86_instructions,zkvm_cycles,prover,kind,run,prove_seconds,verify_seconds,proof_bytes,note
+dot-o3,8192,3060,1910188,1 GPU,compressed,0,17.5,0.04,270596,first proof after the server started
+dot-o3,8192,3060,1910188,1 GPU,compressed,1,3.8,0.05,270596,
+dot,8192,70864,5335594,1 GPU,compressed,1,4.8,0.04,270596,
+dot-o3,8192,3060,1910188,1 GPU,compressed,2,2.7,0.04,270596,
+dot-o3,8192,3060,1910188,16 CPU threads,compressed,1,472.7,0.03,270596,one shard at a time under a 64 GB cap

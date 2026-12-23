@@ -1,0 +1,5 @@
+executable,input_bytes,x86_instructions,zkvm_cycles
+dot,64,1724,854784
+dot,8192,70864,5335594
+dot-o3,64,990,795656
+dot-o3,8192,3060,1910188

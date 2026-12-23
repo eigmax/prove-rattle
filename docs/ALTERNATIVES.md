@@ -19,8 +19,8 @@ two 64-bit additions and a counter).
 
 | route | cycles per iteration | guest verifying keys | trusted parts added to Ziren | effort |
 |---|---|---|---|---|
-| x86-64 emulator, baseline generator (today) | 7,700 measured (52 instructions at 148) | one for every program | the emulator | done |
-| x86-64 emulator, `-O3` (today) | about 180 measured (2 instructions at about 90) | one for every program | the emulator | done |
+| x86-64 emulator, baseline generator (today) | 3,810 measured (52 instructions at 73.3) | one for every program | the emulator | done |
+| x86-64 emulator, `-O3` (today) | 70.5 measured (2 instructions at 35.3) | one for every program | the emulator | done |
 | 1a. MIPS backend, baseline generator, unverified | 100 to 200 | one per program | the new backend, the Rattle front end | 4 to 8 person-months |
 | 1b. MIPS backend with register allocation, unverified | 10 to 30 | one per program | the new backend, the Rattle front end | 12 to 24 person-months |
 | 1c. MIPS backend with Rattle's theorem | 10 to 200 | one per program | a model of Ziren's MIPS in AnTT | several person-years |
@@ -191,8 +191,8 @@ value is a pair (its 28,730 lines hold code, contracts and tests together), layo
 pointer size, constants computed for a 32-bit target, and a new start code. Estimate: 4 to 8
 person-months for someone new to the code. The output keeps every value in the frame, so the
 Fibonacci loop would be about 100 to 200 MIPS instructions per iteration (52 on x86-64, times 2 to
-4 for 64-bit values and compare-and-branch). **That is no better than what the emulator does today
-with the `-O3` executable (about 180 cycles per iteration).**
+4 for 64-bit values and compare-and-branch). **That is worse than what the emulator does today
+with the `-O3` executable (70.5 cycles per iteration).**
 
 **(b) With register allocation, unverified.** Reuses lowering to Mid and the general passes, and
 replaces `optimizing/x86` and `emit` (25,893 lines) and the 8-byte-word assumptions of Low.
@@ -250,7 +250,7 @@ port is 3 to 6 person-months, and it tracks a format that changes with the compi
 
 **Cost.** A tree-walking interpreter with tagged values and per-byte provenance costs some
 hundreds of MIPS instructions per MIR statement. The Fibonacci loop is about 8 statements, so 2,000
-to 5,000 cycles per iteration: 10 to 30 times the emulator with `-O3`. Compiling the Rattle
+to 5,000 cycles per iteration: about 30 to 70 times the emulator with `-O3`. Compiling the Rattle
 interpreter itself and running it in the emulator would multiply the two costs.
 
 **What it attests.** MIR is where contracts are proved: the semantics' README calls it "the
@@ -270,8 +270,8 @@ guest would be the translated program with a small runtime for system calls.
 
 - **Expansion.** With the sixteen 64-bit registers in memory or in pairs of MIPS registers, and
   flags computed only where a later instruction reads them, an integer instruction becomes 3 to
-  15 MIPS instructions. The emulator spends about 90 cycles per x86 instruction today, so the gain
-  is about 6 to 20 times: 20 to 40 cycles per Fibonacci iteration for the `-O3` executable.
+  15 MIPS instructions. The emulator spends about 35 cycles per x86 instruction today, so the gain
+  is about 2 to 4 times: 20 to 40 cycles per Fibonacci iteration for the `-O3` executable.
 - **Indirect jumps.** `ret`, `call` through a register and jump tables (the Low IR's `Table`
   terminator, the baseline generator's thunks) carry x86 addresses. The translation needs a table
   from each x86 instruction address that can be a target to its MIPS address, and a lookup at
@@ -355,6 +355,6 @@ in the guest buys little and is out of reach by four or more orders of magnitude
 - Binary sizes and instruction counts: `ls -l`, and `objdump -d` with a count of the lines that
   name `ymm`.
 - Checker runs: `/usr/bin/time` around `antt check --no-cache -j 1 FILE`.
-- Fibonacci cycles: the tables in the [README](../README.md); the 90 cycles per x86 instruction
+- Fibonacci cycles: the tables in the [README](../README.md); the 35.3 cycles per x86 instruction
   and the Rust guest's 10.0 cycles per iteration are from the emulator commits and `rust-fib/` in
   this repository.

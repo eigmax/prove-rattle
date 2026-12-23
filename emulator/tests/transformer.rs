@@ -70,6 +70,38 @@ fn a_bad_input_exits_with_two() {
     assert_eq!(x86emu::run(&elf, &input, u64::MAX).exit, x86emu::Exit::Code(2));
 }
 
+/// `run` takes the inner-product loops through one form for the whole loop, and `run_observed`
+/// takes every instruction on its own. Both must count the same instructions.
+#[test]
+fn an_observed_run_is_the_same_run() {
+    let elf = executable("transformer-o3");
+    let vector = &vectors()[1];
+    let plain = x86emu::run(&elf, &vector.input, u64::MAX);
+    let mut seen = 0u64;
+    let observed = x86emu::run_observed(&elf, &vector.input, u64::MAX, |_, _, _| seen += 1);
+    assert_eq!(observed.exit, plain.exit);
+    assert_eq!(observed.stdout, plain.stdout);
+    assert_eq!(observed.insns, plain.insns);
+    assert_eq!(seen, plain.insns);
+}
+
+/// A limit that ends the run inside a loop ends it after exactly that many instructions and at
+/// the same instruction, however the loop is run.
+#[test]
+fn a_limit_stops_both_runs_at_the_same_instruction() {
+    let elf = executable("transformer-o3");
+    let vector = &vectors()[1];
+    for i in 0..48u64 {
+        let limit = 1_500_000 + 104_729 * i;
+        let plain = x86emu::run(&elf, &vector.input, limit);
+        let observed = x86emu::run_observed(&elf, &vector.input, limit, |_, _, _| {});
+        assert_eq!(plain.exit, x86emu::Exit::Limit);
+        assert_eq!(plain.insns, limit);
+        assert_eq!(observed.insns, limit);
+        assert_eq!(plain.stack, observed.stack, "limit {limit}");
+    }
+}
+
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 #[test]
 fn emulated_run_agrees_with_the_processor() {

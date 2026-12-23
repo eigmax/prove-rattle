@@ -234,6 +234,8 @@ struct Cpu<'a> {
     done: u64,
     /// Why the loop has to end, when a form returned `STOP`.
     err: Option<Exit>,
+    /// The loops that have a form of their own. A form's `imm` is its loop's place here.
+    loops: Vec<MultiplyAdd>,
     syscalls: u64,
     unknown: Vec<u64>,
 }
@@ -1955,6 +1957,368 @@ const K_LEA64: u8 = 32;
 const K_RR_JCC: u8 = 33;
 const K_RI_JCC: u8 = 34;
 const K_INCDEC: u8 = 35;
+const K_MULTIPLY_ADD: u8 = 36;
+
+/// A comparison of a loop's counter with a limit and the jump on `cc` after it, with the `pc`
+/// after the jump when it is taken and when it is not. The limit is register `limit`, or the
+/// 8 bytes of memory that `compare` names if `limit` is `NONE`.
+#[derive(Clone, Copy)]
+struct Check {
+    limit: u8,
+    compare: D,
+    cc: u8,
+    taken: u32,
+    fall: u32,
+}
+
+/// A load of an inner-product loop: `size` bytes at `disp + (fixed << scale) + (counter << shift)`,
+/// sign-extended. `fixed` is a register that the loop leaves alone, or `NONE`.
+#[derive(Clone, Copy)]
+struct Element {
+    size: u8,
+    fixed: u8,
+    scale: u8,
+    shift: u8,
+    disp: u64,
+}
+
+/// The loop of an inner product, as the Rattle compiler writes it for checked 64-bit sums:
+///
+/// ```text
+/// head: movsx  x, [..]      or movsxd: 1, 2 or 4 bytes at an address that the counter indexes
+///       mov    t, [..]      only in some loops: a pointer that was spilled to the stack
+///       movsxd y, [..]      or movsx
+///       imul   x, y         or imul y, x
+///       add    sum, x       the register that imul wrote
+///       jo     overflow
+///       inc    counter
+///       cmp    counter, limit      a register, or 8 bytes of memory
+///       jcc    ..                  to head, or past the loop
+///       cmp    counter, limit2     these two only if the first jump leaves the loop when taken
+///       jcc    ..                  to head, or past the loop
+/// ```
+///
+/// One dispatch runs iterations of it for as long as the allowance of instructions covers a whole
+/// iteration. The form stands at `head`; the other instructions keep their own forms, for a jump
+/// into the middle, and for the end of an allowance. Whatever the loop reads besides the two
+/// elements, the counter and the sum stays the same from one iteration to the next: the loop
+/// writes no memory, and `multiply_add_at` declines a loop that writes a register it reads there.
+#[derive(Clone, Copy)]
+struct MultiplyAdd {
+    first: D,
+    reload: Option<D>,
+    elements: [Element; 2],
+    registers: [u8; 2],
+    product: u8,
+    sum: u8,
+    counter: u8,
+    overflow: u32,
+    checks: [Check; 2],
+    count: u8,
+    /// The instructions of the longest iteration, without its first.
+    most: u8,
+    /// The loop goes on exactly while the counter is below every limit, as an unsigned number.
+    below: bool,
+}
+
+/// The loop at `pc`, if the instructions there are one.
+fn multiply_add_at(pc: u32, form_at: &dyn Fn(u32) -> Option<D>) -> Option<MultiplyAdd> {
+    let at = core::cell::Cell::new(pc);
+    let next = || {
+        let d = form_at(at.get())?;
+        at.set(at.get().wrapping_add(d.len as u32));
+        Some(d)
+    };
+    let size = |d: &D| match d.kind {
+        K_MOVSXD if d.ww == 8 && !d.isreg => Some(4),
+        K_MOVSX if d.ww == 8 && !d.isreg => Some(d.k),
+        _ => None,
+    };
+    let pair = |d: &D| match d.kind {
+        K_ALU_RM_R if d.isreg && d.ww == 8 => Some((d.rm, d.reg)),
+        K_ALU_R_RM if d.isreg && d.ww == 8 => Some((d.reg, d.rm)),
+        _ => None,
+    };
+    let uses = |d: &D, r: u8| d.base == r || d.idx == r;
+    let first = next()?;
+    let sizes = [size(&first)?, 0];
+    let mut second = next()?;
+    let mut reload = None;
+    if second.kind == K_MOV_R_RM && second.ww == 8 && !second.isreg {
+        reload = Some(second);
+        second = next()?;
+    }
+    let (multiply, add, jo, inc) = (next()?, next()?, next()?, next()?);
+    let sizes = [sizes[0], size(&second)?];
+    let (x, y) = (first.reg, second.reg);
+    if multiply.kind != K_IMUL || multiply.ww != 8 || !multiply.isreg {
+        return None;
+    }
+    if x == y || ((multiply.reg, multiply.rm) != (x, y) && (multiply.reg, multiply.rm) != (y, x)) {
+        return None;
+    }
+    let (sum, addend) = pair(&add)?;
+    if add.k != 0 || addend != multiply.reg || sum == x || sum == y {
+        return None;
+    }
+    if jo.kind != K_JCC || jo.k != 0 {
+        return None;
+    }
+    let overflow = at.get().wrapping_sub(inc.len as u32).wrapping_add(jo.imm as u32);
+    if inc.kind != K_INCDEC || inc.k != 0 || !inc.isreg || inc.ww != 8 {
+        return None;
+    }
+    let counter = inc.rm;
+    let t = reload.map_or(NONE, |d| d.reg);
+    let written = [x, y, sum, counter, t];
+    if written[..3].contains(&counter) || [x, sum, counter].contains(&t) {
+        return None;
+    }
+    let steady = |d: &D| !written.iter().any(|r| *r != NONE && uses(d, *r));
+    if reload.is_some_and(|d| !steady(&d)) {
+        return None;
+    }
+    let element = |d: &D, size: u8, taken: &[u8]| {
+        let (fixed, scale, shift) = match (d.base == counter, d.idx == counter) {
+            (true, false) => (d.idx, d.scale, 0),
+            (false, true) => (d.base, 0, d.scale),
+            _ => return None,
+        };
+        if taken.contains(&fixed) && fixed != NONE {
+            return None;
+        }
+        Some(Element { size, fixed, scale, shift, disp: d.disp })
+    };
+    let elements = [element(&first, sizes[0], &[x, y, sum, t])?, element(&second, sizes[1], &[x, if y == t { x } else { y }, sum])?];
+    let check = || {
+        let (compare, jump) = (next()?, next()?);
+        let limit = if compare.kind == K_ALU_R_RM && !compare.isreg && compare.ww == 8 && compare.reg == counter && steady(&compare) {
+            NONE
+        } else {
+            let (a, limit) = pair(&compare)?;
+            if a != counter || written.contains(&limit) {
+                return None;
+            }
+            limit
+        };
+        if compare.k != 7 || jump.kind != K_JCC || !matches!(jump.k >> 1, 1 | 2 | 3 | 6 | 7) {
+            return None;
+        }
+        Some(Check { limit, compare, cc: jump.k, taken: at.get().wrapping_add(jump.imm as u32), fall: at.get() })
+    };
+    let one = check()?;
+    let most = 7 + reload.is_some() as u8;
+    let mut it = MultiplyAdd { first, reload, elements, registers: [x, y], product: multiply.reg, sum, counter, overflow, checks: [one; 2], count: 1, most, below: false };
+    if one.taken == pc || one.fall == pc {
+        it.below = one.cc == 2 && one.taken == pc;
+        return Some(it);
+    }
+    let two = check()?;
+    if two.taken == pc || two.fall == pc {
+        it.checks[1] = two;
+        it.count = 2;
+        it.most += 2;
+        it.below = one.cc == 3 && two.cc == 2 && two.taken == pc;
+        return Some(it);
+    }
+    None
+}
+
+/// Whether the condition `cc` holds after `cmp a, b` on 64-bit registers, for the conditions that
+/// `multiply_add_at` accepts.
+#[inline(always)]
+fn compared(cc: u8, a: u64, b: u64) -> bool {
+    let holds = match cc >> 1 {
+        1 => a < b,
+        2 => a == b,
+        3 => a <= b,
+        6 => (a as i64) < (b as i64),
+        _ => (a as i64) <= (b as i64),
+    };
+    holds ^ (cc & 1 == 1)
+}
+
+/// An element of `S` bytes (1, 2 or 4) at `p`, sign-extended.
+#[inline(always)]
+unsafe fn element<const S: usize>(p: *const u8) -> i32 {
+    match S {
+        1 => *p as i8 as i32,
+        2 => i16::from_le((p as *const i16).read_unaligned()) as i32,
+        _ => i32::from_le((p as *const i32).read_unaligned()),
+    }
+}
+
+/// Adds to `sum` the products of up to `count` pairs of elements of `A` and `B` bytes, which lie
+/// `steps` apart from `at`. It stops before a sum that overflows. It returns how many products it
+/// added, whether it stopped for an overflow, and the last pair that it read.
+#[inline(always)]
+unsafe fn products<const A: usize, const B: usize>(at: [*const u8; 2], steps: [usize; 2], count: u32, sum: &mut i64) -> (u32, bool, i32, i32) {
+    let [mut a, mut b] = at;
+    let mut total = *sum;
+    let (mut x, mut y) = (0, 0);
+    let mut done = 0;
+    let mut stopped = false;
+    while done < count {
+        x = element::<A>(a);
+        y = element::<B>(b);
+        let (next, overflow) = total.overflowing_add(x as i64 * y as i64);
+        if overflow {
+            stopped = true;
+            break;
+        }
+        total = next;
+        a = a.add(steps[0]);
+        b = b.add(steps[1]);
+        done += 1;
+    }
+    *sum = total;
+    (done, stopped, x, y)
+}
+
+/// Where a `MultiplyAdd` stopped: at an instruction after one of its jumps, or at the head with
+/// an element that cannot be read, which the first instruction's own form has to report.
+const AT_HEAD: u32 = u32::MAX - 1;
+
+fn run_multiply_add(cpu: &mut Cpu, d: &D, pc: u32) -> u32 {
+    let it = unsafe { &*cpu.loops.as_ptr().add(d.imm as usize) };
+    let most = it.most as u32;
+    if cpu.left < most {
+        return run_form(cpu, &it.first, pc);
+    }
+    let mut fixed = [0u64; 5];
+    let reloaded = match it.reload {
+        Some(d) => {
+            let at = cpu.ea(&d);
+            match cpu.mem.read(at, 8) {
+                Ok(v) => Some((d.reg, v)),
+                Err(_) => return run_form(cpu, &it.first, pc),
+            }
+        }
+        None => None,
+    };
+    for (i, e) in it.elements.iter().enumerate() {
+        let register = match reloaded {
+            _ if e.fixed == NONE => 0,
+            Some((r, v)) if r == e.fixed => v,
+            _ => cpu.reg(e.fixed),
+        };
+        fixed[i] = e.disp.wrapping_add(register << e.scale);
+    }
+    for i in 0..it.count as usize {
+        let check = &it.checks[i];
+        fixed[2 + i] = if check.limit == NONE {
+            let at = cpu.ea(&check.compare);
+            match cpu.mem.read(at, 8) {
+                Ok(v) => v,
+                Err(_) => return run_form(cpu, &it.first, pc),
+            }
+        } else {
+            cpu.reg(check.limit)
+        };
+    }
+    let [e0, e1] = it.elements;
+    let before = 4 + it.reload.is_some() as u32;
+    let two = it.count == 2;
+    let mut counter = cpu.reg(it.counter);
+    let mut sum = cpu.reg(it.sum) as i64;
+    let mut left = cpu.left;
+    let (mut x, mut y, mut product, mut limit) = (0u64, 0u64, 0i64, 0u64);
+    let mut any = false;
+    let mut flags = SUBTRACTED;
+    let mut stopped = false;
+    let bound = if two { fixed[2].min(fixed[3]) } else { fixed[2] };
+    if it.below && counter < bound {
+        let mut count = (bound - counter - 1).min(((left - most) / (most + 1)) as u64);
+        let mut at = [core::ptr::null(); 2];
+        for (i, e) in it.elements.iter().enumerate() {
+            let offset = fixed[i].wrapping_add(counter << e.shift).wrapping_sub(cpu.mem.base);
+            let end = (cpu.mem.len - e.size as u32) as u64;
+            count = if offset <= end { count.min(((end - offset) >> e.shift) + 1) } else { 0 };
+            at[i] = unsafe { cpu.mem.data.add(offset as u32 as usize) as *const u8 };
+        }
+        let steps = [1usize << e0.shift, 1usize << e1.shift];
+        let count = count as u32;
+        let (done, overflow, a, b) = unsafe {
+            match (e0.size, e1.size) {
+                (1, 4) => products::<1, 4>(at, steps, count, &mut sum),
+                (4, 4) => products::<4, 4>(at, steps, count, &mut sum),
+                (4, 1) => products::<4, 1>(at, steps, count, &mut sum),
+                (1, 1) => products::<1, 1>(at, steps, count, &mut sum),
+                _ => (0, false, 0, 0),
+            }
+        };
+        if done > 0 || overflow {
+            any = true;
+            x = a as i64 as u64;
+            y = b as i64 as u64;
+            product = a as i64 * b as i64;
+            counter = counter.wrapping_add(done as u64);
+            left -= done * (most + 1);
+            limit = fixed[1 + it.count as usize];
+        }
+        if overflow {
+            left -= before;
+            flags = ADDED;
+            stopped = true;
+        }
+    }
+    let next = loop {
+        if stopped {
+            break it.overflow;
+        }
+        let at_x = fixed[0].wrapping_add(counter << e0.shift);
+        let at_y = fixed[1].wrapping_add(counter << e1.shift);
+        let (a, b) = match (cpu.mem.read(at_x, e0.size as usize), cpu.mem.read(at_y, e1.size as usize)) {
+            (Ok(a), Ok(b)) => (a, b),
+            _ => break AT_HEAD,
+        };
+        x = sx(a, e0.size as usize);
+        y = sx(b, e1.size as usize);
+        product = (x as i32 as i64) * (y as i32 as i64);
+        any = true;
+        left -= before;
+        let (total, overflow) = sum.overflowing_add(product);
+        if overflow {
+            flags = ADDED;
+            break it.overflow;
+        }
+        sum = total;
+        counter = counter.wrapping_add(1);
+        left -= 3;
+        limit = fixed[2];
+        let mut next = if compared(it.checks[0].cc, counter, limit) { it.checks[0].taken } else { it.checks[0].fall };
+        if two && next == it.checks[0].fall {
+            limit = fixed[3];
+            next = if compared(it.checks[1].cc, counter, limit) { it.checks[1].taken } else { it.checks[1].fall };
+            left -= 2;
+        }
+        if next != pc || left <= most {
+            break next;
+        }
+        left -= 1;
+    };
+    cpu.left = left;
+    if any {
+        cpu.set_reg(it.registers[0], x);
+        cpu.set_reg(it.registers[1], y);
+        cpu.set_reg(it.product, product as u64);
+        if let Some((r, v)) = reloaded.filter(|(r, _)| *r != it.registers[1]) {
+            cpu.set_reg(r, v);
+        }
+        cpu.set_reg(it.counter, counter);
+        if flags == ADDED {
+            let r = cpu.alu_later(0, sum as u64, product as u64, 8);
+            cpu.set_reg(it.sum, r);
+        } else {
+            cpu.set_reg(it.sum, sum as u64);
+            cpu.alu_later(7, counter, limit, 8);
+        }
+    }
+    if next == AT_HEAD {
+        return run_form(cpu, &it.first, pc);
+    }
+    next
+}
 
 /// Whether the form sets all the flags and reads none.
 fn sets_flags(d: &D) -> bool {
@@ -2567,7 +2931,7 @@ fn plain(k: u8, a: u64, b: u64) -> u64 {
 
 /// The name of a decoded form, as [`run_observed`] numbers them.
 pub fn form_name(kind: u8) -> &'static str {
-    const NAMES: [&str; 36] = [
+    const NAMES: [&str; 37] = [
         "general decoder",
         "alu r/m, r",
         "alu r, r/m",
@@ -2604,6 +2968,7 @@ pub fn form_name(kind: u8) -> &'static str {
         "cmp or test r, r with jcc",
         "cmp r, imm with jcc",
         "inc or dec",
+        "multiply-add loop",
     ];
     NAMES.get(kind as usize).copied().unwrap_or("?")
 }
@@ -3220,6 +3585,7 @@ fn run_loop(elf: &[u8], input: &[u8], limit: u64, fast: bool, mut seen: impl FnM
         chunk: 0,
         done: 0,
         err: None,
+        loops: Vec::new(),
         syscalls: 0,
         unknown: Vec::new(),
     };
@@ -3276,7 +3642,14 @@ fn run_loop(elf: &[u8], input: &[u8], limit: u64, fast: bool, mut seen: impl FnM
                     if known == 0 {
                         index[pc as usize] = match form_at(pc) {
                             Some(d) => {
-                                decoded.push(refine(d, pc + d.len as u32, &form_at));
+                                let mut d = refine(d, pc + d.len as u32, &form_at);
+                                if let Some(found) = multiply_add_at(pc, &form_at).filter(|_| fast) {
+                                    d.kind = K_MULTIPLY_ADD;
+                                    d.imm = cpu.loops.len() as u64;
+                                    d.run = run_multiply_add;
+                                    cpu.loops.push(found);
+                                }
+                                decoded.push(d);
                                 ((decoded.len() - 1) * core::mem::size_of::<D>()) as u32
                             }
                             None => core::mem::size_of::<D>() as u32,

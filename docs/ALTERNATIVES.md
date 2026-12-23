@@ -31,7 +31,7 @@ two 64-bit additions and a counter).
 
 Recommendation: keep the emulator with `-O3` executables. It is the only route with one verifying
 key that attests the executable which Rattle's theorem is about, and after the emulator work its
-loop cost is within about 20 times of a Rust guest. If a larger gain is needed, route 3 is the
+loop cost is about 7 times that of a Rust guest (10 to 16 times on the transformer). If a larger gain is needed, route 3 is the
 shortest: it keeps the same executable as the statement's subject and costs months. A MIPS backend
 pays off only if it is taken up in Rattle itself, since an unverified one gives up the theorem
 that is the reason to use Rattle.

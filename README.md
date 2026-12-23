@@ -474,23 +474,27 @@ input is above what the guest can read, and it was not downloaded), the two atte
 
 ## Other routes
 
-What a look at the Rattle sources (commit `3237c1496`) says about the alternatives (the full study, with
-sources and estimates, is in [docs/ALTERNATIVES.md](docs/ALTERNATIVES.md)):
+None of these was built. The full study, with sources and estimates, is in
+[docs/ALTERNATIVES.md](docs/ALTERNATIVES.md); it reads the Rattle sources at commit `3237c1496`.
+Cycles are for one iteration of the Fibonacci loop, where the emulator takes 70.5 on the `-O3`
+executable and a Rust guest 10.0 (both measured). The others are estimates.
 
-- **A MIPS (zkVM) backend in the Rattle compiler.** The MIR semantics is parametric in the target
-  (32-bit and system-call-free targets are modelled), but the compiler's code is x86-64 only. An
-  unverified port could retarget the baseline assembler (about 45 instruction forms) and the
-  runtime's system-call layer; the proof would then cost a few cycles per source operation
-  instead of about 150 per x86 instruction. Extending Rattle's backend theorem to the new target
-  is a large proof effort.
-- **A MIR interpreter in the guest.** The only MIR interpreter is written in Rattle itself
-  (`rattle interpret`); there is none in Rust, and it is not proved to agree with the semantics.
-- **Translating the x86-64 executable to MIPS ahead of time**, or compiling the Rust dialect of a
-  Rattle program with rustc: cheaper per instruction, but the translator joins the trusted parts
-  and every program gets its own verifying key; the rustc route does not prove the artifact that
-  Rattle verified.
-- Proving the Rattle *compiler* or its proof checker in the zkVM would need the same emulator at
-  a much larger scale (the compiler is a 110 MB executable that uses AVX2); not attempted.
+| route | cycles per iteration | what it costs |
+|---|---|---|
+| this emulator, `-O3` executable | 70.5 | one verifying key for every program; the emulator is trusted |
+| translate the x86-64 executable to MIPS ahead of time | 20 to 40 | a trusted translator, a key per program |
+| MIPS backend in the Rattle compiler, unverified | 100 to 200 from the baseline generator, 10 to 30 with register allocation | gives up Rattle's theorem about the executable, a key per program |
+| compile the Rust dialect with rustc | 10.0 | does not prove the executable that Rattle verified, a key per program |
+| MIR interpreter in the guest | 2,000 to 5,000 | slower than the emulator; the interpreter is trusted |
+
+- **The emulator is the only route with one key that attests the executable Rattle's theorem is
+  about.** On this loop it costs about 7 times a Rust guest, on the transformer 10 to 16 times.
+- **Translation is the shortest way to a larger gain**, since the statement stays about the same
+  executable. It would be about 2 to 4 times faster.
+- **A MIPS backend** pays off only inside Rattle itself: extending the backend theorem to a new
+  target is a large proof effort, and without it the port loses the reason to use Rattle.
+- **Proving the Rattle compiler or its proof checker** would need the emulator at a much larger
+  scale (the compiler is a 110 MB executable that uses AVX2). Not attempted.
 
 ## License
 

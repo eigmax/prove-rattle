@@ -2,3 +2,4 @@ target/
 **/target/
 *.bin
 __pycache__/
+!ml/tok512.bin

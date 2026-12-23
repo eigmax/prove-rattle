@@ -4,3 +4,11 @@ Copyright 2026 the prove-rattle authors
 rattle/fib/fib is an x86-64 Linux executable produced by the Rattle compiler
 (https://github.com/anthropics/rattle, commit 3237c1496, Apache-2.0) from rattle/fib/src/main.rt.
 It contains code of the Rattle standard library and runtime, which are licensed under Apache-2.0.
+
+rattle/contract-dot/dot, rattle/contract-dot/dot-o3, rattle/transformer/transformer-o3 and
+rattle/transformer/transformer-dev are x86-64 Linux executables produced by the same compiler from
+the sources beside them, and contain code of the Rattle standard library and runtime (Apache-2.0).
+
+ml/tok512.bin is the tokenizer, and ml/stories260K.rtlm is a conversion (ml/tool.py convert) of
+the weights, of the model stories260K by Andrej Karpathy
+(https://huggingface.co/karpathy/tinyllamas, directory stories260K, MIT licence).

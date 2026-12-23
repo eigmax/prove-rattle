@@ -14,12 +14,13 @@ two: a small x86-64 user-mode emulator runs inside the Ziren guest, so the proof
 their bytes or hash. Green: what Ziren proves. Yellow: what is trusted.*
 
 The example is a Fibonacci program written in Rattle ([rattle/fib/src/main.rt](rattle/fib/src/main.rt)).
-It reads `n` in decimal from standard input and prints `fib(n) mod 2^64`. Three builds of it are
-checked in: `rattle/fib/fib` (the baseline code generator), `rattle/fib/fib-dev` and
-`rattle/fib/fib-o3`.
+It reads `n` in decimal from standard input and prints `fib(n) mod 2^64`. The O3 build is
+checked in as `rattle/fib/fib-o3`. The measurements below also use a dev build and one by the
+compiler's baseline code generator, which [rattle/build-fib-optimized.sh](rattle/build-fib-optimized.sh)
+and [rattle/build-fib.sh](rattle/build-fib.sh) write.
 
 For n = 100,000 the first version of this repository ran 787.7 M Ziren cycles. The O3 build on
-the emulator as it is now runs 7.7 M, and the same program written in Rust for the zkVM runs
+the emulator as it is now runs 7.8 M, and the same program written in Rust for the zkVM runs
 1.0 M. [Cost reductions](#cost-reductions) has each step, and
 [Rattle on the emulator and Rust for the zkVM](#rattle-on-the-emulator-and-rust-for-the-zkvm) the
 comparison.
@@ -30,7 +31,7 @@ that generates text ([Transformer inference](#transformer-inference)).
 
 **Every step, with the command and its output, is in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).**
 All numbers are in [data/](data), the figures are drawn from them by
-[scripts/plot.py](scripts/plot.py), and trimmed logs of the runs are in [logs/](logs).
+[scripts/plot.py](scripts/plot.py).
 
 ## What a proof says
 
@@ -51,7 +52,7 @@ that output.* The verifier needs the proof, these values, and the verifying key 
 With Ziren `2cfde11b5` and the emulator as it is now the guest's verifying key is
 `0x007ffede800f3ae3716f6a720b009b3034a0a3e68bd446f7f5adadb4e352b713`; it is the same for every
 x86-64 program, which the public values name by hash. It changes with every change of the
-emulator, so the proofs in [logs/](logs) that were made with an earlier emulator carry an earlier
+emulator, so a proof made with an earlier emulator carries an earlier
 key.
 
 What it does **not** say:
@@ -82,12 +83,11 @@ cargo test --release -p x86emu                                  # emulator again
 cargo run --release -p prove-rattle -- --n 10                   # execute in the zkVM, no proof
 ZKM_PROVER=cpu cargo run --release -p prove-rattle -- --n 10 --prove compressed
 ZKM_PROVER=cuda cargo run --release -p prove-rattle -- --n 100000 --prove compressed   # one GPU
-cargo run --release -p prove-rattle -- --elf rattle/fib/fib-o3 --n 100000    # the O3 build
 cargo run --release -p prove-rattle --bin rust-fib -- --n 100000             # the Rust guest
 ```
 
-`--prove` takes `none`, `core`, `compressed`, `groth16` or `plonk`; `--elf PATH --input FILE` runs
-another executable; `--save FILE` chooses where the proof is written (default `proof.bin`).
+`--prove` takes `none`, `core`, `compressed`, `groth16` or `plonk`; the default executable is
+`rattle/fib/fib-o3`, and `--elf PATH --input FILE` runs another; `--save FILE` chooses where the proof is written (default `proof.bin`).
 
 ## Measurements of the first version
 
@@ -193,6 +193,7 @@ cost in the loop.
 | one function per form | 442.7 M | 82.7 | 39.7 M | 65.2 | 9.5 M | 44.8 |
 | small inner loop | 393.0 M | 73.3 | 21.7 M | 35.2 | 7.8 M | 36.1 |
 | form index not zeroed | 392.9 M | 73.3 | 21.7 M | 35.2 | 7.7 M | 36.1 |
+| vector and loop forms | 394.4 M | 73.3 | 21.7 M | 35.2 | 7.8 M | 36.4 |
 
 The builds:
 
@@ -202,7 +203,7 @@ The builds:
 | dev | 402 | 6.0 | 601,025 |
 | o3 | 324 | 2.0 | 200,689 |
 
-**Code generator.** `rattle/fib/fib` is the output of the baseline generator, which keeps every
+**Code generator.** The baseline build (`rattle/build-fib.sh`) is the output of the baseline generator, which keeps every
 value on the stack: 52 instructions per iteration. The full compiler's default (dev) generator
 allocates registers and inlines, and writes 6 instructions per iteration; with every pass (`-O3`)
 the loop is unrolled, 8 instructions for 4 iterations:
@@ -247,8 +248,10 @@ and `mulx`.
    for each operation and condition, in place of one large match.
 7. *Small inner loop.* The call of that function sits in a loop of 15 guest instructions.
 8. *Form index not zeroed.* The index of forms is fresh memory, which the zkVM starts at zero.
+9. *Vector and loop forms.* The instructions and the inner-product loop that the dot product and
+   the transformer need. They add about 50 k cycles at the start and nothing per iteration here.
 
-A run of the O3 build for n = 0 is 324 x86 instructions and 458 k cycles: loading and hashing
+A run of the O3 build for n = 0 is 324 x86 instructions and 508 k cycles: loading and hashing
 the executable and decoding each instruction on its first visit, not the instructions.
 
 **What was checked.** All three builds are `--unproved`: the Rattle compiler checked no contract
@@ -257,7 +260,7 @@ this repository does not do. After every change above, the emulator's tests pass
 ([emulator/tests](emulator/tests)); where the machine is x86-64 Linux they compare with the
 processor:
 
-- the three Fibonacci executables give the same output and exit status as on the processor, and
+- the three Fibonacci executables (the tests keep the O3 one) give the same output and exit status as on the processor, and
   an instruction count that differs from the single-stepped processor's by the same start-up
   amount for every input;
 - a generated program applies seven operations at four widths to 40 pairs of values each and
@@ -276,13 +279,13 @@ emulator is involved.
 
 | n | Rattle baseline, first emulator | Rattle O3, first emulator | Rattle O3, emulator now | Rust | baseline / Rust | O3 now / Rust |
 |---|---|---|---|---|---|---|
-| 0 | 16,087,023 | 485,597 | 457,661 | 4,071 | 3,952 | 112.4 |
-| 10 | 16,214,023 | 512,596 | 488,492 | 4,409 | 3,677 | 110.8 |
-| 100 | 17,179,494 | 618,513 | 638,904 | 9,260 | 1,855 | 69.0 |
-| 1,000 | 24,137,143 | 927,477 | 698,335 | 18,080 | 1,335 | 38.6 |
-| 10,000 | 93,604,495 | 4,025,674 | 1,342,071 | 108,509 | 863 | 12.4 |
-| 100,000 | 787,700,680 | 34,941,727 | 7,686,695 | 1,008,320 | 781 | 7.6 |
-| 1,000,000 | 7,728,545,026 | 344,094,687 | 71,140,274 | 10,008,549 | 772 | 7.1 |
+| 0 | 16,087,023 | 485,597 | 508,226 | 4,071 | 3,952 | 124.8 |
+| 10 | 16,214,023 | 512,596 | 550,289 | 4,409 | 3,677 | 124.8 |
+| 100 | 17,179,494 | 618,513 | 745,455 | 9,260 | 1,855 | 80.5 |
+| 1,000 | 24,137,143 | 927,477 | 802,852 | 18,080 | 1,335 | 44.4 |
+| 10,000 | 93,604,495 | 4,025,674 | 1,449,195 | 108,509 | 863 | 13.4 |
+| 100,000 | 787,700,680 | 34,941,727 | 7,793,018 | 1,008,320 | 781 | 7.7 |
+| 1,000,000 | 7,728,545,026 | 344,094,687 | 71,247,246 | 10,008,549 | 772 | 7.1 |
 
 ![cycles of the variants](docs/figures/rattle-vs-rust.svg)
 
@@ -305,7 +308,7 @@ The Rust guest runs 10 MIPS instructions, since its 64-bit values take two regis
 22818: addu  $4, $4, $1
 ```
 
-For n = 0 the Rust guest runs 4,071 cycles and the Rattle O3 build 457,661.
+For n = 0 the Rust guest runs 4,071 cycles and the Rattle O3 build 508,226.
 
 Proving time, with every proof verified by the host (all runs are in
 [data/proofs.csv](data/proofs.csv), rows `fib-o3`, `fib-baseline` and `rust-fib`):
@@ -324,7 +327,8 @@ Proving time, with every proof verified by the host (all runs are in
 | Rattle O3 build, emulator now | 1,000,000 | 71.1 M | 4.0 s |  |  |
 | Rust | 1,000,000 | 10.0 M | 1.3 s |  |  |
 
-GPU times are the fastest warm run; an empty cell was not measured. Below about 20 M cycles the
+GPU times are the fastest warm run; an empty cell was not measured. The proofs of the "emulator
+now" rows were made before the vector and loop forms, which add 0.1 M cycles for n = 100,000. Below about 20 M cycles the
 time is the prover's fixed cost, so the Rust guest's 7 times fewer cycles for n = 1,000,000 are
 3 times less proving time, and for small n almost none. The compressed proof is 270.5 to 270.6 kB
 for every program.
@@ -361,11 +365,11 @@ up to 4,096 bytes from standard input, calls `dot` and prints the result.
 
 **Rattle checked this contract for the executable whose run Ziren proved.** The build
 ([rattle/build-contract.sh](rattle/build-contract.sh), Rattle's Bazel rules) ended in a verdict
-for a dev build and for an O3 build, and both files are checked in:
+for a dev build and for an O3 build; the O3 file is checked in:
 
 | executable | build | SHA-256 | x86 instructions | Ziren cycles | compressed proof, one GPU | 16 CPU threads |
 |---|---|---|---|---|---|---|
-| `rattle/contract-dot/dot` | dev | `03e2d1f9…6ef7` | 70,864 | 5,335,594 | 4.8 s | not run |
+| `dot` | dev | `03e2d1f9…6ef7` | 70,864 | 5,335,594 | 4.8 s | not run |
 | `rattle/contract-dot/dot-o3` | O3 | `23d5532a…dadd` | 3,060 | 1,910,188 | 3.8 s | 472.7 s |
 
 The run is on 8,192 pseudo-random bytes; the public values of each proof hold the SHA-256 of

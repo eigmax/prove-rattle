@@ -49,15 +49,6 @@ fn emulated_tokens_are_the_reference_tokens() {
 }
 
 #[test]
-fn the_dev_build_gives_the_same_tokens() {
-    let elf = executable("transformer-dev");
-    let vector = &vectors()[1];
-    let out = x86emu::run(&elf, &vector.input, u64::MAX);
-    assert_eq!(out.exit, x86emu::Exit::Code(0));
-    assert_eq!(out.stdout, vector.output);
-}
-
-#[test]
 fn a_bad_input_exits_with_two() {
     let elf = executable("transformer-o3");
     let mut input = vectors().remove(0).input;
@@ -108,7 +99,7 @@ fn emulated_run_agrees_with_the_processor() {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    for name in ["transformer-o3", "transformer-dev"] {
+    for name in ["transformer-o3"] {
         let path = repository().join("rattle/transformer").join(name);
         let elf = std::fs::read(&path).unwrap();
         for vector in vectors().iter().take(3) {

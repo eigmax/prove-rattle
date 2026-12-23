@@ -88,11 +88,11 @@ INFO: Build completed successfully, 68 total actions
 This output is of a build after `bazel clean`: all 59 checking and compiling steps ran again,
 those of the program logic and the standard library included, in 114 s on 16 threads. Bazel's
 output takes about 9 GB of disk. This build and the earlier one that wrote the checked-in files
-gave the same bytes. The two executables are checked in:
+gave the same bytes. The O3 executable is checked in:
 
 | file | build | bytes | SHA-256 |
 |---|---|---|---|
-| [rattle/contract-dot/dot](../rattle/contract-dot/dot) | dev | 88,240 | `03e2d1f99ea4613476c0f1e1b82efbd412a640182a2e2146cdb9fcae67fc6ef7` |
+| `dot` | dev | 88,240 | `03e2d1f99ea4613476c0f1e1b82efbd412a640182a2e2146cdb9fcae67fc6ef7` |
 | [rattle/contract-dot/dot-o3](../rattle/contract-dot/dot-o3) | O3 | 72,160 | `23d5532a90b87c67ca86e3fd22cfdf88e2e967469de29a94c0bac4b96dd3dadd` |
 
 ## 3. What "checked" covers
@@ -264,8 +264,7 @@ The GPU proofs were made while the server's CPUs were shared with the CPU proof 
 proof was verified against the public values of the
 executor run: the SHA-256 of the checked executable, the SHA-256 of the input, status 0, the
 instruction count and the output `"67187565\n"`. The numbers are in
-[data/contract.csv](../data/contract.csv) and [data/contract-proofs.csv](../data/contract-proofs.csv),
-the logs in [logs/contract-prove.txt](../logs/contract-prove.txt).
+[data/contract.csv](../data/contract.csv) and [data/contract-proofs.csv](../data/contract-proofs.csv).
 
 So for `rattle/contract-dot/dot-o3`, SHA-256 `23d5532a…dadd`: Rattle checked the contract of `dot`
 for this executable (section 3), and Ziren proved that the emulator ran this executable on the

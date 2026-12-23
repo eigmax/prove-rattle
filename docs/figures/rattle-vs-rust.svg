@@ -41,12 +41,12 @@
 <circle cx="690.0" cy="175.7" r="4" fill="#2e8b57"/>
 <circle cx="465" cy="350" r="4" fill="#2e8b57"/>
 <text x="475" y="354" fill="#222">Rust for the zkVM</text>
-<polyline points="90.0,239.4 210.0,233.7 330.0,231.9 450.0,218.1 570.0,181.3 690.0,134.3" fill="none" stroke="#1f6fb2" stroke-width="1.5"/>
-<circle cx="90.0" cy="239.4" r="4" fill="#1f6fb2"/>
-<circle cx="210.0" cy="233.7" r="4" fill="#1f6fb2"/>
-<circle cx="330.0" cy="231.9" r="4" fill="#1f6fb2"/>
-<circle cx="450.0" cy="218.1" r="4" fill="#1f6fb2"/>
-<circle cx="570.0" cy="181.3" r="4" fill="#1f6fb2"/>
+<polyline points="90.0,236.9 210.0,230.5 330.0,228.9 450.0,216.5 570.0,181.0 690.0,134.3" fill="none" stroke="#1f6fb2" stroke-width="1.5"/>
+<circle cx="90.0" cy="236.9" r="4" fill="#1f6fb2"/>
+<circle cx="210.0" cy="230.5" r="4" fill="#1f6fb2"/>
+<circle cx="330.0" cy="228.9" r="4" fill="#1f6fb2"/>
+<circle cx="450.0" cy="216.5" r="4" fill="#1f6fb2"/>
+<circle cx="570.0" cy="181.0" r="4" fill="#1f6fb2"/>
 <circle cx="690.0" cy="134.3" r="4" fill="#1f6fb2"/>
 <circle cx="465" cy="332" r="4" fill="#1f6fb2"/>
 <text x="475" y="336" fill="#222">Rattle O3, emulator now</text>

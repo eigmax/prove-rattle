@@ -14,7 +14,7 @@ use zkm_sdk::include_elf;
 use zkm_pcs::ZKMCoreOpts;
 
 const GUEST: &[u8] = include_elf!("rattle-x86-guest");
-const DEFAULT_ELF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../rattle/fib/fib");
+const DEFAULT_ELF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../rattle/fib/fib-o3");
 
 fn main() {
     let mut elf = DEFAULT_ELF.to_string();

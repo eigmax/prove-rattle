@@ -1,14 +1,10 @@
-//! Runs the three checked-in builds of the Fibonacci program on the emulator, and beside the
+//! Runs the checked-in build of the Fibonacci program on the emulator, and beside the
 //! processor where that is x86-64 Linux.
 
 use x86emu::{run, Exit};
 
-/// The builds by the baseline generator, by the dev generator and with every pass.
-const BUILDS: [(&str, &[u8]); 3] = [
-    ("baseline", include_bytes!("../../rattle/fib/fib")),
-    ("dev", include_bytes!("../../rattle/fib/fib-dev")),
-    ("o3", include_bytes!("../../rattle/fib/fib-o3")),
-];
+/// The builds under test.
+const BUILDS: [(&str, &[u8]); 1] = [("o3", include_bytes!("../../rattle/fib/fib-o3"))];
 
 fn fib(n: u32) -> u64 {
     let (mut a, mut b) = (0u64, 1u64);

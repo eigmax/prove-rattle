@@ -83,3 +83,14 @@ form index not zeroed,o3,1000,2642,698335
 form index not zeroed,o3,10000,20673,1342071
 form index not zeroed,o3,100000,200689,7686695
 form index not zeroed,o3,1000000,2000711,71140274
+vector and loop forms,baseline,0,94320,13127090
+vector and loop forms,baseline,100000,5297047,394377112
+vector and loop forms,dev,0,402,572291
+vector and loop forms,dev,100000,601025,21727907
+vector and loop forms,o3,0,324,508226
+vector and loop forms,o3,10,406,550289
+vector and loop forms,o3,100,832,745455
+vector and loop forms,o3,1000,2642,802852
+vector and loop forms,o3,10000,20673,1449195
+vector and loop forms,o3,100000,200689,7793018
+vector and loop forms,o3,1000000,2000711,71247246

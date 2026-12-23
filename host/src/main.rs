@@ -14,7 +14,7 @@ use std::time::Instant;
 use zkm_sdk::{include_elf, utils, HashableKey, ProverClient, ZKMStdin};
 
 const GUEST: &[u8] = include_elf!("rattle-x86-guest");
-const DEFAULT_ELF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../rattle/fib/fib");
+const DEFAULT_ELF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../rattle/fib/fib-o3");
 
 struct Options {
     elf: String,

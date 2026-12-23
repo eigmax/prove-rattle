@@ -152,9 +152,8 @@ note: this build checks no proof, so no theorem covers it
 The script runs `rattle build --unproved -O3` (or without `-O3`) on the program and the
 standard library's sources. It first copies the program to `tests/programs/transformer` of the
 checkout, because the compiler puts the source file names into the executable. A build takes
-about one second, and a second build gives the same bytes. Both executables are checked in:
-[transformer-o3](../rattle/transformer/transformer-o3) (147,088 bytes) and
-[transformer-dev](../rattle/transformer/transformer-dev) (145,992 bytes). As the note says, no
+about one second, and a second build gives the same bytes. The O3 executable is checked in:
+[transformer-o3](../rattle/transformer/transformer-o3) (147,088 bytes). As the note says, no
 proof was checked for them; [the contract page](CONTRACT.md) shows the route that checks.
 
 **Vector code.** The compiler offers no option that keeps AVX2 out of the code (only
@@ -417,10 +416,6 @@ other run of 1, 8 and 32 tokens took 9.5 s, 19.3 s and 68.9 s (the one printed a
 server's CPUs were shared with other jobs, the CPU proof below among them, and the same held for
 both guests. The prover's log shows no retried GPU allocation. Every proof was verified with the public values of the executor run: the two hashes, status 0,
 the instruction count and the tokens.
-
-The outputs of these runs are in [logs/transformer-execute.txt](../logs/transformer-execute.txt),
-[logs/transformer-prove.txt](../logs/transformer-prove.txt) and
-[logs/transformer-agreement.txt](../logs/transformer-agreement.txt).
 
 ![Proving time](figures/transformer-proving-time.svg)
 

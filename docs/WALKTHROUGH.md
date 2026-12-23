@@ -90,8 +90,9 @@ rattle/build-fib.sh ../rattle ../rattle/rattle/build/stage1/bootstrap /tmp/fib-o
 ```
 
 It took 154 s on 16 cores (most of it is the standard library, compiled by the slow stage-1
-compiler). The result is checked in as [rattle/fib/fib](../rattle/fib/fib): 99,696 bytes, a
-static position-independent ELF with 17,493 instructions, not stripped.
+compiler). The result is 99,696 bytes, a
+static position-independent ELF with 17,493 instructions, not stripped. It is not checked in: copy `/tmp/fib-out/fib` to `rattle/fib/fib` for the
+commands of sections 4 to 8 (git ignores it), or use `rattle/fib/fib-o3`, the default of the host.
 
 The loop of `fib::fib` as the baseline generator wrote it (`objdump -d -M intel`); every local
 lives in the stack frame, `wrapping_add` is a call, and `i += 1` carries an overflow check:
@@ -237,12 +238,12 @@ program is identified by its hash in the public values.
 ## 7. Execute in the Ziren executor
 
 > The figures in this section were measured with the first version of the emulator. With the
-> emulator as it is now, the same baseline executable runs 392.9 M cycles at n = 100,000
-> (73.3 per x86 instruction) and the O3 build 7.69 M (35.3 per instruction in the loop); see
+> emulator as it is now, the same baseline executable runs 394.4 M cycles at n = 100,000
+> (73.3 per x86 instruction) and the O3 build 7.79 M (35.3 per instruction in the loop); see
 > [Cost reductions](../README.md#cost-reductions).
 
 ```sh
-cargo run --release -p prove-rattle -- --n 10
+cargo run --release -p prove-rattle -- --elf rattle/fib/fib --n 10
 ```
 
 ```text
@@ -301,7 +302,7 @@ Fit: **cycles = 2.11 M + 148.3 × x86 instructions**. The fixed 2.1 M cycles are
 ### CPU
 
 ```sh
-ZKM_PROVER=cpu cargo run --release -p prove-rattle -- --n 10 --prove compressed
+ZKM_PROVER=cpu cargo run --release -p prove-rattle -- --elf rattle/fib/fib --n 10 --prove compressed
 ```
 
 ```text
@@ -347,7 +348,7 @@ Times are the fastest warm run for each n (all runs are in [data/proofs.csv](../
 ### One GPU
 
 ```sh
-ZKM_PROVER=cuda cargo run --release -p prove-rattle -- --n 100000 --prove compressed
+ZKM_PROVER=cuda cargo run --release -p prove-rattle -- --elf rattle/fib/fib --n 100000 --prove compressed
 ```
 
 The Ziren GPU prover on one RTX 5090 (32 GB), with the host built against the Ziren commit the
@@ -370,7 +371,7 @@ verified            yes, in 0.04 s, with the public values above
 saved               r11-n100000-compressed.bin  (270607 bytes)
 ```
 
-All GPU runs, with the first run after each prover start, are in [data/proofs.csv](../data/proofs.csv) and [logs/prove-gpu.txt](../logs/prove-gpu.txt). n = 1,000,000 is 7.73 G cycles and 52 M x86 instructions: 293.2 s on one GPU.
+All GPU runs, with the first run after each prover start, are in [data/proofs.csv](../data/proofs.csv). n = 1,000,000 is 7.73 G cycles and 52 M x86 instructions: 293.2 s on one GPU.
 
 "Proving time" is the wall time of `client.prove(..).run()` on the host: it includes sending the
 input, proving, and receiving the proof. The first proof after the prover starts also builds the
@@ -396,14 +397,14 @@ ZKM_PROVER=cpu cargo run --release -p prove-rattle -- --n 10 --prove compressed
 python3 scripts/plot.py          # redraw docs/figures from data/
 ```
 
-A fresh clone was built and run this way (tests, execution and a CPU core proof of n = 10 with verification); `rattle/build-fib.sh` on a Rattle checkout reproduced the checked-in executable bit for bit (same SHA-256).
+A fresh clone was built and run this way (tests, execution and a CPU core proof of n = 10 with verification); `rattle/build-fib.sh` on a Rattle checkout reproduced the executable bit for bit (same SHA-256).
 
 ## Profiling the emulator
 
 The guest's cycles by function, and the x86 instructions by form and by function of the executable:
 
 ```sh
-CARGO_PROFILE_RELEASE_DEBUG=line-tables-only cargo run --release -p prove-rattle --bin profile -- --n 100000 n100000
+CARGO_PROFILE_RELEASE_DEBUG=line-tables-only cargo run --release -p prove-rattle --bin profile -- --elf rattle/fib/fib --n 100000 n100000
 echo 100000 | cargo run --release -p x86emu --example x86profile -- rattle/fib/fib n100000
 python3 scripts/profile.py        # the tables, and docs/figures/emulator-cost.svg
 ```
@@ -414,7 +415,7 @@ the second command's is [data/profile-x86.csv](../data/profile-x86.csv).
 
 ## The dev and O3 builds, and the Rust guest
 
-`rattle/fib/fib-dev` and `rattle/fib/fib-o3` come from the full compiler (`build/rattle` after
+The dev build and `rattle/fib/fib-o3` come from the full compiler (`build/rattle` after
 the bootstrap), which compiles the program and the library from source:
 
 ```sh
@@ -425,7 +426,7 @@ cargo run --release -p prove-rattle -- --elf rattle/fib/fib-o3 --n 100000
 
 ```
 x86 instructions    200689
-zkVM cycles         7686695  (38.3 per x86 instruction)
+zkVM cycles         7793018  (38.8 per x86 instruction)
 ```
 
 The same program in Rust, compiled for the zkVM with no emulator, is `rust-fib`:
@@ -439,6 +440,5 @@ ZKM_PROVER=cpu cargo run --release -p prove-rattle --bin rust-fib -- --n 10 --pr
 zkVM cycles         1008320
 ```
 
-The cycles of every step of the emulator's changes are in [data/steps.csv](../data/steps.csv) and
-the result lines of the proofs in [logs/prove-o3-and-rust.txt](../logs/prove-o3-and-rust.txt);
+The cycles of every step of the emulator's changes are in [data/steps.csv](../data/steps.csv);
 `python3 scripts/tables.py` prints the tables of the README from the data.
